@@ -6,6 +6,16 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯']
+
+export function formatNumber(value: number | string, lang: 'bn' | 'en'): string {
+  const str = String(value)
+  if (lang === 'en') {
+    return str.replace(/[০-৯]/g, (ch) => String(BN_DIGITS.indexOf(ch)))
+  }
+  return str.replace(/[0-9]/g, (ch) => BN_DIGITS[Number(ch)] ?? ch)
+}
+
 export const CATEGORY_META: Record<ServiceCategory, {
   name_bn: string
   name_en: string

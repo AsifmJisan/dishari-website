@@ -198,15 +198,6 @@ function ServicesPageInner() {
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#006A4E] uppercase tracking-wider bg-emerald-50 px-2 py-0.5 border border-emerald-200 rounded-none">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#006A4E]" />
-                  <span>{t('servicesPage', 'officialCatalog', lang)}</span>
-                </span>
-                <span className="text-xs text-neutral-400 font-mono">
-                  {lang === 'bn' ? 'গেজেট অনুমোদিত' : 'Gazette Approved'}
-                </span>
-              </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight">
                 {t('servicesPage', 'pageTitle', lang)}
               </h1>
@@ -279,9 +270,9 @@ function ServicesPageInner() {
 
       {/* ─── Main Content / Civic Ledger ──────────────────────────────────── */}
       <main className="max-w-6xl mx-auto px-4 py-8 sm:py-10">
-        {/* Category Navigation Strip (Windows 10 Smooth Gliding Indicator) */}
-        <div className="border-b border-neutral-200 mb-8 overflow-x-auto scrollbar-none">
-          <nav className="flex gap-1 whitespace-nowrap min-w-max pb-px relative" aria-label="Service Categories">
+        {/* Category Navigation Strip (wrapped so no tab is clipped) */}
+        <div className="border-b border-neutral-200 mb-8">
+          <nav className="flex flex-wrap gap-1 pb-px relative" aria-label="Service Categories">
             {/* "All Services" Tab */}
             <button
               onClick={() => setActiveCategory(null)}
@@ -392,18 +383,11 @@ function ServicesPageInner() {
                     >
                       <Link
                         href={`/services/${service.slug}`}
-                        className="group block p-4 sm:p-6 hover:bg-neutral-50/70 transition-all duration-150 relative border-l-4 border-l-transparent hover:border-l-[#006A4E] win-press"
+                        className="group block p-4 sm:p-6 hover:bg-neutral-50/70 transition-all duration-150 relative win-press"
                       >
                         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          {/* Left: Serial + Title + Department */}
+                          {/* Left: Title + Department */}
                           <div className="flex items-start gap-4 sm:gap-5 flex-1 min-w-0">
-                            {/* Serial Number & Color Bar */}
-                            <div className="flex items-center gap-2 shrink-0 pt-0.5">
-                              <span className={cn('w-1 h-9 block rounded-none', accent.bar)} />
-                              <span className="font-mono text-base sm:text-lg font-bold text-neutral-400 group-hover:text-neutral-900 transition-colors w-7">
-                                {serialNum}
-                              </span>
-                            </div>
 
                             {/* Title & Department */}
                             <div className="flex-1 min-w-0">
@@ -434,7 +418,7 @@ function ServicesPageInner() {
                           <div className="flex flex-wrap items-center justify-between lg:justify-end gap-4 sm:gap-8 pt-3 lg:pt-0 border-t lg:border-t-0 border-neutral-100 shrink-0">
                             {/* Fee */}
                             <div className="flex flex-col">
-                              <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
+                              <span className="text-sm font-semibold text-neutral-600">
                                 {t('servicesPage', 'officialFee', lang)}
                               </span>
                               <span
@@ -449,8 +433,8 @@ function ServicesPageInner() {
 
                             {/* Delivery Time */}
                             <div className="flex flex-col">
-                              <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1">
-                                <Clock className="w-3 h-3" /> {t('servicesPage', 'timeLimit', lang)}
+                              <span className="text-sm font-semibold text-neutral-600 flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5" /> {t('servicesPage', 'timeLimit', lang)}
                               </span>
                               <span className="text-xs sm:text-sm font-semibold text-neutral-800">
                                 {formatProcessingTime(service.processing_time_bn, lang)}
@@ -459,8 +443,8 @@ function ServicesPageInner() {
 
                             {/* Documents Count */}
                             <div className="flex flex-col">
-                              <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1">
-                                <FileText className="w-3 h-3" /> {t('servicesPage', 'requiredDocs', lang)}
+                              <span className="text-sm font-semibold text-neutral-600 flex items-center gap-1">
+                                <FileText className="w-3.5 h-3.5" /> {t('servicesPage', 'requiredDocs', lang)}
                               </span>
                               <span className="text-xs sm:text-sm font-semibold text-neutral-800">
                                 {formatNumber(service.required_docs?.length || 0, lang)} {t('servicesPage', 'docsUnit', lang)}

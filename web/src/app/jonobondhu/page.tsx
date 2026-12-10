@@ -22,6 +22,7 @@ import {
 import { useLanguage } from '@/lib/language-context'
 import { WIN10_EASE_ENTRANCE } from '@/lib/motion'
 import { generateJonobondhuResponse, type NavCard } from '@/lib/civic-nlp'
+import { fetchFillSession } from '@/lib/api'
 import {
   loadChatSession,
   saveChatSession,
@@ -138,6 +139,101 @@ export default function JonobondhuPage() {
       syncSession(updated)
       return updated
     })
+
+    const lower = text.toLowerCase()
+    const isStatusIntent =
+      text.includes('এখন কী হচ্ছে') ||
+      text.includes('কী অবস্থা') ||
+      lower.includes('what is happening') ||
+      lower.includes('fill status')
+
+    if (isStatusIntent) {
+      const lastTaskId =
+        typeof window !== 'undefined' ? localStorage.getItem('dishari_last_fill_task_id') : null
+      if (!lastTaskId) {
+        addMessages([
+          {
+            id: `ai-status-${Date.now()}`,
+            sender: 'ai',
+            text: isBn
+              ? 'এখনো কোনো সক্রিয় অটো-ফিল সেশন শুরু হয়নি। "জন্ম নিবন্ধন করতে চাই" লিখে শুরু করতে পারেন।'
+              : 'No active autofill session found yet. Say "autofill birth registration" to start.',
+            time: now(),
+          },
+        ])
+        return
+      }
+
+      fetchFillSession(lastTaskId)
+        .then(({ session, events }) => {
+          const latest = events[events.length - 1]
+          const summary = isBn
+            ? `টাস্ক ${session.task_id}: বর্তমান অবস্থা "${session.status}" (ধাপ ${session.current_step})।${
+                session.tracking_number ? ` সংরক্ষিত ট্র্যাকিং নম্বর: ${session.tracking_number}।` : ''
+              }${latest?.message_bn ? `\nসর্বশেষ বার্তা: ${latest.message_bn}` : ''}`
+            : `Task ${session.task_id}: status "${session.status}" (step ${session.current_step}).${
+                session.tracking_number ? ` Saved tracking number: ${session.tracking_number}.` : ''
+              }${latest?.message_en ? `\nLatest: ${latest.message_en}` : ''}`
+          addMessages([
+            {
+              id: `ai-status-${Date.now()}`,
+              sender: 'ai',
+              text: summary,
+              time: now(),
+              navCard: {
+                titleBn: 'ড্যাশবোর্ডে দেখুন',
+                titleEn: 'View on Dashboard',
+                url: '/dashboard',
+                breadcrumbBn: 'লাইভ অগ্রগতি ও ট্র্যাকিং নম্বর',
+                breadcrumbEn: 'Live progress & tracking number',
+              },
+            },
+          ])
+        })
+        .catch(() => {
+          addMessages([
+            {
+              id: `ai-status-err-${Date.now()}`,
+              sender: 'ai',
+              text: isBn
+                ? 'এই মুহূর্তে সেশনের তথ্য আনা যাচ্ছে না। ড্যাশবোর্ডে গিয়ে দেখতে পারেন।'
+                : 'Could not fetch live session status right now. Check your dashboard.',
+              time: now(),
+            },
+          ])
+        })
+      return
+    }
+
+    const isAutofillIntent =
+      text.includes('আমার হয়ে ফর্ম পূরণ') ||
+      text.includes('অটো-ফিল') ||
+      (text.includes('জন্ম নিবন্ধন') && (text.includes('করতে চাই') || text.includes('আবেদন'))) ||
+      lower.includes('autofill') ||
+      (lower.includes('birth registration') && lower.includes('fill'))
+
+    if (isAutofillIntent) {
+      setTimeout(() => {
+        addMessages([
+          {
+            id: `ai-autofill-${Date.now()}`,
+            sender: 'ai',
+            text: isBn
+              ? 'অবশ্যই! আমি আপনার ডকুমেন্ট লকার থেকে তথ্য নিয়ে জন্ম নিবন্ধন ফর্ম অটো-ফিল করে দেব। নিচের কার্ডে ক্লিক করে প্রি-ফ্লাইট চেকলিস্ট শুরু করুন—ক্যাপচা ও চূড়ান্ত জমা শুধু আপনি দেবেন।'
+              : 'Sure! I will prepare your Birth Registration autofill from your Document Locker. Click below to open the pre-flight checklist—you only handle CAPTCHA and final submit.',
+            time: now(),
+            navCard: {
+              titleBn: 'জন্ম নিবন্ধন অটো-ফিল শুরু করুন',
+              titleEn: 'Start Birth Registration Autofill',
+              url: '/services/birth-registration?autofill=1',
+              breadcrumbBn: 'প্রি-ফ্লাইট চেকলিস্ট • এক্সটেনশন অটো-ফিল',
+              breadcrumbEn: 'Pre-flight checklist • Browser autofill',
+            },
+          },
+        ])
+      }, 280)
+      return
+    }
 
     const nlpResult = generateJonobondhuResponse(text, isBn ? 'bn' : 'en')
 

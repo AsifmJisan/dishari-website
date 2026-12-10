@@ -1,4 +1,13 @@
-import type { Service, CitizenDocument, CitizenApplication, CitizenDeadline, DocType } from '@/types'
+import type {
+  Service,
+  CitizenDocument,
+  CitizenApplication,
+  CitizenDeadline,
+  DocType,
+  FillPlan,
+  FillSessionInfo,
+  FillSessionEventItem,
+} from '@/types'
 import { ALL_OFFICIAL_SERVICES } from './default-services'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
@@ -371,4 +380,95 @@ export async function fetchDeadlines(): Promise<CitizenDeadline[]> {
       },
     ]
   }
+}
+
+// ─── AUTOFILL PLAN & SESSIONS ────────────────────────────────────────────────
+
+export async function fetchFillPlan(
+  serviceSlug: string,
+  userId: number,
+  overrides?: Record<string, string>
+): Promise<FillPlan> {
+  const hasOverrides = overrides && Object.keys(overrides).length > 0
+  const url = `${API_BASE}/fill-plan/${encodeURIComponent(serviceSlug)}?userId=${userId}`
+  const res = await fetch(url, {
+    method: hasOverrides ? 'POST' : 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-user-id': String(userId),
+    },
+    body: hasOverrides ? JSON.stringify({ userId, overrides }) : undefined,
+    cache: 'no-store',
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.error || `HTTP error ${res.status}`)
+  }
+  return res.json()
+}
+
+export async function createFillSession(payload: {
+  userId: number
+  serviceSlug: string
+  serviceNameBn: string
+  serviceNameEn: string
+  officialPortalUrl?: string
+  planSnapshot?: Record<string, unknown>
+}): Promise<{ taskId: string; fillToken: string; expiresAt: string; applicationId: number; docketId: string }> {
+  const res = await fetch(`${API_BASE}/fill-sessions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-user-id': String(payload.userId),
+    },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.error || `HTTP error ${res.status}`)
+  }
+  return res.json()
+}
+
+export async function fetchLockerProfile(userId: number): Promise<Record<string, string>> {
+  try {
+    const res = await fetch(`${API_BASE}/locker/profile?userId=${userId}`, {
+      headers: { 'x-user-id': String(userId) },
+      cache: 'no-store',
+    })
+    if (!res.ok) return {}
+    const data = await res.json()
+    return data.fields || {}
+  } catch {
+    return {}
+  }
+}
+
+export async function updateLockerProfile(
+  userId: number,
+  fields: Record<string, string>
+): Promise<{ ok: boolean; fields: Record<string, string> }> {
+  const res = await fetch(`${API_BASE}/locker/profile`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-user-id': String(userId),
+    },
+    body: JSON.stringify({ userId, fields }),
+  })
+  if (!res.ok) {
+    throw new Error('Failed to save profile fields')
+  }
+  return res.json()
+}
+
+export async function fetchFillSession(taskId: string): Promise<{
+  session: FillSessionInfo
+  events: FillSessionEventItem[]
+}> {
+  const res = await fetch(`${API_BASE}/fill-sessions/${encodeURIComponent(taskId)}`, { cache: 'no-store' })
+  if (!res.ok) {
+    throw new Error(`HTTP error ${res.status}`)
+  }
+  return res.json()
 }

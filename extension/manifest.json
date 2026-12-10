@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Dishari Autofill",
+  "version": "0.1.0",
+  "description": "দিশারী অটো-ফিল — সরকারি ফর্ম পূরণে আপনার স্মার্ট সহকারী",
+  "permissions": ["storage", "sidePanel", "scripting", "activeTab"],
+  "host_permissions": [
+    "https://*.bdris.gov.bd/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*"
+  ],
+  "action": {
+    "default_title": "Dishari Autofill"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+      "exclude_matches": ["http://localhost:3000/mock/*", "http://127.0.0.1:3000/mock/*"],
+      "js": ["content/bridge.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.bdris.gov.bd/*",
+        "http://localhost:3000/mock/bdris/*",
+        "http://127.0.0.1:3000/mock/bdris/*"
+      ],
+      "js": ["content/runner.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

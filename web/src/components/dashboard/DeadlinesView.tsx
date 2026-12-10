@@ -17,6 +17,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 import type { CitizenDeadline } from '@/types'
+import { annotateDeadlines, isDeadlineExpired } from '@/lib/deadlines'
 
 interface DeadlinesViewProps {
   deadlines: CitizenDeadline[]
@@ -27,10 +28,12 @@ export default function DeadlinesView({ deadlines, lang }: DeadlinesViewProps) {
   const isBn = lang === 'bn'
   const [filterCat, setFilterCat] = useState<string>('all')
 
-  const filteredDeadlines = deadlines.filter((d) => {
-    if (filterCat === 'all') return true
-    return d.category === filterCat
-  })
+  const filteredDeadlines = annotateDeadlines(
+    deadlines.filter((d) => {
+      if (filterCat === 'all') return true
+      return d.category === filterCat
+    })
+  )
 
   // Generates and downloads a standard .ics calendar invite for any deadline
   const handleAddToCalendar = (item: CitizenDeadline) => {
@@ -73,7 +76,7 @@ export default function DeadlinesView({ deadlines, lang }: DeadlinesViewProps) {
   return (
     <div className="space-y-7">
       {/* ─── Top Banner (Windows 10 Flat Card) ─────────────────────────────── */}
-      <div className="border border-neutral-200 bg-white p-5 sm:p-6 rounded-none shadow-xs border-t-3 border-t-[#006A4E]">
+      <div className="border border-neutral-200 bg-white p-5 sm:p-6 rounded-none">
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#006A4E] uppercase mb-1">
           <BellRing className="w-4 h-4 text-[#006A4E]" />
           <span>{isBn ? 'জাতীয় নাগরিক ডেডলাইন ও সুযোগ রাডার' : 'National Citizen Deadlines & Welfare Radar'}</span>
@@ -152,7 +155,13 @@ export default function DeadlinesView({ deadlines, lang }: DeadlinesViewProps) {
                   {isBn ? 'জাতীয় আয়কর সহকারী' : 'TAX & DEADLINE ASSISTANT'}
                 </span>
                 <span className="text-xs font-bold text-orange-800 font-mono">
-                  {isBn ? 'শেষ তারিখ: ৩০ নভেম্বর ২০২৬' : 'Deadline: Nov 30, 2026'}
+                  {isDeadlineExpired('2026-11-30')
+                    ? isBn
+                      ? 'মেয়াদ শেষ (৩০ নভেম্বর ২০২৬)'
+                      : 'Expired (Nov 30, 2026)'
+                    : isBn
+                    ? 'শেষ তারিখ: ৩০ নভেম্বর ২০২৬'
+                    : 'Deadline: Nov 30, 2026'}
                 </span>
               </div>
               <h3 className="text-lg font-bold text-neutral-900 mt-1">
@@ -216,20 +225,25 @@ export default function DeadlinesView({ deadlines, lang }: DeadlinesViewProps) {
           return (
             <div
               key={item.id}
-              className={`win-tile p-5 rounded-none shadow-xs flex flex-col justify-between ${
-                isUrgent ? 'border-t-3 border-t-[#C8102E]' : 'border-t-3 border-t-[#006A4E]'
-              }`}
+              className="border border-neutral-200 bg-white p-5 rounded-none flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-2.5">
                   <span
                     className={`font-mono text-xs font-bold px-2 py-0.5 border rounded-none inline-flex items-center gap-1.5 ${
-                      isUrgent
+                      item.expired
+                        ? 'bg-neutral-100 text-neutral-700 border-neutral-300'
+                        : isUrgent
                         ? 'bg-red-50 text-[#C8102E] border-red-200'
                         : 'bg-emerald-50 text-[#006A4E] border-emerald-200'
                     }`}
                   >
-                    {isUrgent ? (
+                    {item.expired ? (
+                      <>
+                        <Clock className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
+                        <span>{isBn ? 'মেয়াদ শেষ' : 'Expired'}</span>
+                      </>
+                    ) : isUrgent ? (
                       <>
                         <AlertTriangle className="w-3.5 h-3.5 text-[#C8102E] shrink-0" />
                         <span>{isBn ? 'জরুরি ডেডলাইন' : 'High Urgency'}</span>

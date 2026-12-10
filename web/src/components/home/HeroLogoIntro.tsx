@@ -229,6 +229,27 @@ export function HeroLogoIntro() {
             }
           }
 
+          @media (prefers-reduced-motion: reduce) {
+            .dishari-intro-ring,
+            .dishari-intro-base-anim,
+            .dishari-intro-crescent,
+            .dishari-intro-doc-1,
+            .dishari-intro-doc-2,
+            .dishari-intro-doc-3,
+            .dishari-intro-title,
+            .dishari-intro-dot-red,
+            .dishari-intro-dot-green,
+            .dishari-intro-bar-1,
+            .dishari-intro-bar-2,
+            .dishari-intro-bar-3 {
+              animation: none !important;
+              opacity: 1 !important;
+              transform: none !important;
+              filter: none !important;
+              stroke-dashoffset: 0 !important;
+            }
+          }
+
           /* ── Stage 8: Subtitle Slide In ── */
           .dishari-intro-subtitle {
             animation: introSubtitleIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) 1.65s forwards;

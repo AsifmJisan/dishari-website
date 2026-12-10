@@ -1,17 +1,44 @@
 import express from 'express'
 import cors from 'cors'
+import crypto from 'crypto'
 import dotenv from 'dotenv'
 import { pool } from './db.js'
 import { initDatabase } from './schema.js'
 import { runJavaScriptOCR, parseDocumentText } from './ocrEngine.js'
 import { parseAdmitCardFields, initResultSession, fetchResultWithCaptcha, parseResultHtml } from './resultFetcher.js'
+import { getDocsConfig, setDocsConfig, isDocsAccessible } from './docsConfig.js'
+import { buildFillPlan } from './fillPlanBuilder.js'
+import { signScopedToken, verifyScopedToken } from './fillTokens.js'
 
 dotenv.config()
 
 const app = express()
 const PORT = process.env.PORT || 5000
 
-app.use(cors())
+const ALLOWED_ORIGINS = new Set(
+  [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : []),
+  ].filter(Boolean)
+)
+
+function isAllowedOrigin(origin?: string): boolean {
+  if (!origin) return true
+  if (ALLOWED_ORIGINS.has(origin)) return true
+  if (origin.startsWith('chrome-extension://')) return true
+  return false
+}
+
+app.use(
+  cors({
+    origin: (origin, cb) => {
+      if (isAllowedOrigin(origin)) return cb(null, true)
+      return cb(new Error('Origin not allowed by CORS'))
+    },
+    credentials: true,
+  })
+)
 app.use(express.json({ limit: '25mb' }))
 app.use(express.urlencoded({ extended: true, limit: '25mb' }))
 
@@ -382,6 +409,19 @@ app.post('/api/documents/upload', async (req, res) => {
         extractedMeta ? JSON.stringify(extractedMeta) : '{}',
       ]
     )
+
+    // Auto-merge extracted OCR fields into citizen's structured profile_data (preserving manual edits)
+    if (extractedMeta && typeof extractedMeta === 'object') {
+      const mapped = mapOcrMetaToProfileFields(docType, extractedMeta)
+      if (Object.keys(mapped).length > 0) {
+        await pool.query(
+          `UPDATE users
+           SET profile_data = $1::jsonb || COALESCE(profile_data, '{}'::jsonb)
+           WHERE id = $2`,
+          [JSON.stringify(mapped), uid]
+        )
+      }
+    }
 
     res.status(201).json({
       success: true,
@@ -823,6 +863,398 @@ Rules:
   } catch (chatErr: any) {
     console.error('Error in /api/chat/jonobondhu:', chatErr)
     res.status(500).json({ error: chatErr.message || 'Chat service error' })
+  }
+})
+
+// ─── /docs Access Control API ──────────────────────────────────────────────
+
+// GET /api/docs/config — public endpoint, returns visibility status + schedule
+app.get('/api/docs/config', (req, res) => {
+  const config = getDocsConfig()
+  res.json({ ...config, isAccessible: isDocsAccessible() })
+})
+
+// PUT /api/docs/config — admin-only (simple secret key check via header)
+app.put('/api/docs/config', (req, res) => {
+  const adminKey = req.headers['x-admin-key']
+  if (adminKey !== (process.env.DOCS_ADMIN_KEY || 'dishari-admin-2026')) {
+    return res.status(403).json({ error: 'Forbidden' })
+  }
+  const { isPublic, startDate, endDate } = req.body
+  setDocsConfig({ isPublic, startDate, endDate })
+  res.json({ success: true, config: getDocsConfig() })
+})
+
+// GET /api/docs/stats — returns live stats from DB for /docs page
+app.get('/api/docs/stats', async (req, res) => {
+  try {
+    const servicesCount = await pool.query('SELECT COUNT(*) FROM services')
+    const usersCount = await pool.query('SELECT COUNT(*) FROM users')
+    const docsCount = await pool.query('SELECT COUNT(*) FROM documents')
+    const appsCount = await pool.query('SELECT COUNT(*) FROM applications')
+    res.json({
+      services: parseInt(servicesCount.rows[0].count),
+      users: parseInt(usersCount.rows[0].count),
+      documents: parseInt(docsCount.rows[0].count),
+      applications: parseInt(appsCount.rows[0].count),
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString()
+    })
+  } catch (err) {
+    res.json({ services: 30, users: 0, documents: 0, applications: 0, uptime: 0, timestamp: new Date().toISOString() })
+  }
+})
+
+// ─── AUTOFILL PLAN, SESSIONS & EVENTS ─────────────────────────────────────
+
+function resolveAuthenticatedUserId(req: express.Request): number | null {
+  const raw = req.headers['x-user-id'] ?? req.query.userId ?? req.body?.userId
+  if (raw === undefined || raw === null || raw === '') return null
+  const num = Number(raw)
+  if (!Number.isInteger(num) || num <= 0) return null
+  return num
+}
+
+function mapOcrMetaToProfileFields(docType: string, meta: Record<string, any>): Record<string, string> {
+  const out: Record<string, string> = {}
+  const set = (k: string, v: unknown) => {
+    if (typeof v === 'string' && v.trim()) out[k] = v.trim()
+  }
+
+  set('full_name_bn', meta.full_name_bn)
+  set('full_name_en', meta.full_name_en)
+  set('dob', meta.dob)
+  set('blood_group', meta.blood_group)
+  set('father_name_bn', meta.father_name || meta.father_name_bn)
+  set('father_name_en', meta.father_name_en)
+  set('mother_name_bn', meta.mother_name || meta.mother_name_bn)
+  set('mother_name_en', meta.mother_name_en)
+  set('address_bn', meta.address || meta.address_bn)
+  set('reg_no', meta.reg_no)
+
+  if (docType === 'nid_front' || docType === 'nid_back') {
+    set('nid_number', meta.id_number || meta.nid_number)
+  } else if (docType === 'birth_certificate') {
+    set('br_number', meta.id_number || meta.br_number)
+  } else if (docType === 'tin_certificate') {
+    set('tin_number', meta.id_number || meta.tin_number)
+  } else if (docType === 'educational_transcript') {
+    const exam = String(meta.exam_name || '').toUpperCase()
+    if (exam.includes('HSC')) {
+      set('hsc_roll', meta.roll)
+      set('hsc_board', meta.board)
+    } else {
+      set('ssc_roll', meta.roll)
+      set('ssc_board', meta.board)
+    }
+  }
+  return out
+}
+
+async function ensureCitizenRow(uid: number) {
+  let userRes = await pool.query(
+    'SELECT id, full_name, phone, email, citizen_id, profile_data FROM users WHERE id = $1',
+    [uid]
+  )
+  if (userRes.rows.length > 0) return userRes.rows[0]
+
+  // Fallback to demo citizen id=1 if present, otherwise auto-provision user row
+  if (uid !== 1) {
+    const demoRes = await pool.query(
+      'SELECT id, full_name, phone, email, citizen_id, profile_data FROM users WHERE id = 1'
+    )
+    if (demoRes.rows.length > 0) return demoRes.rows[0]
+  }
+
+  const citizenId = `BD-USER-${uid}`
+  const inserted = await pool.query(
+    `INSERT INTO users (id, full_name, phone, password_hash, citizen_id)
+     VALUES ($1, 'নাগরিক', '+88017' || LPAD(($1::text), 8, '0'), 'demo1234', $2)
+     ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id
+     RETURNING id, full_name, phone, email, citizen_id, profile_data`,
+    [uid, citizenId]
+  )
+  return inserted.rows[0]
+}
+
+app.get('/api/locker/profile', async (req, res) => {
+  try {
+    const userId = resolveAuthenticatedUserId(req) ?? 1
+    const userRow = await ensureCitizenRow(userId)
+
+    const docsRes = await pool.query(
+      'SELECT doc_type, extracted_meta FROM documents WHERE user_id = $1 ORDER BY uploaded_at ASC',
+      [userRow.id]
+    )
+
+    let mergedFromDocs: Record<string, string> = {}
+    for (const d of docsRes.rows) {
+      if (d.extracted_meta && typeof d.extracted_meta === 'object') {
+        mergedFromDocs = { ...mergedFromDocs, ...mapOcrMetaToProfileFields(d.doc_type, d.extracted_meta) }
+      }
+    }
+
+    const savedProfile = (userRow.profile_data || {}) as Record<string, string>
+    return res.json({
+      userId: userRow.id,
+      fields: { ...mergedFromDocs, ...savedProfile },
+    })
+  } catch (error) {
+    console.error('Error fetching locker profile:', error)
+    return res.status(500).json({ error: 'Failed to load locker profile' })
+  }
+})
+
+app.put('/api/locker/profile', async (req, res) => {
+  try {
+    const userId = resolveAuthenticatedUserId(req) ?? 1
+    const userRow = await ensureCitizenRow(userId)
+    const incoming = (req.body?.fields && typeof req.body.fields === 'object' ? req.body.fields : {}) as Record<
+      string,
+      unknown
+    >
+
+    const sanitized: Record<string, string> = {}
+    for (const [k, v] of Object.entries(incoming)) {
+      if (typeof v === 'string') {
+        sanitized[k] = v.trim()
+      }
+    }
+
+    const updated = await pool.query(
+      `UPDATE users
+       SET profile_data = COALESCE(profile_data, '{}'::jsonb) || $1::jsonb
+       WHERE id = $2
+       RETURNING profile_data`,
+      [JSON.stringify(sanitized), userRow.id]
+    )
+
+    return res.json({ ok: true, fields: updated.rows[0]?.profile_data || sanitized })
+  } catch (error) {
+    console.error('Error updating locker profile:', error)
+    return res.status(500).json({ error: 'Failed to update locker profile' })
+  }
+})
+
+async function handleBuildFillPlan(req: express.Request, res: express.Response) {
+  try {
+    const userId = resolveAuthenticatedUserId(req)
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    const serviceSlug = Array.isArray(req.params.serviceSlug) ? req.params.serviceSlug[0] : req.params.serviceSlug
+    const userRow = await ensureCitizenRow(userId)
+
+    let docsRes = await pool.query(
+      'SELECT id, user_id, doc_type, file_name, mime_type, extracted_meta FROM documents WHERE user_id = $1 ORDER BY uploaded_at DESC',
+      [userRow.id]
+    )
+    if (docsRes.rows.length === 0 && userRow.id !== 1) {
+      docsRes = await pool.query(
+        'SELECT id, user_id, doc_type, file_name, mime_type, extracted_meta FROM documents WHERE user_id = 1 ORDER BY uploaded_at DESC'
+      )
+    }
+
+    const overrides = (req.body && typeof req.body.overrides === 'object' ? req.body.overrides : {}) as Record<
+      string,
+      string
+    >
+    const apiBaseUrl = process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`
+
+    const plan = buildFillPlan({
+      serviceSlug,
+      user: userRow,
+      documents: docsRes.rows,
+      overrides,
+      apiBaseUrl,
+    })
+
+    return res.json(plan)
+  } catch (error) {
+    console.error('Error building fill plan:', error)
+    return res.status(500).json({ error: 'Failed to build fill plan' })
+  }
+}
+
+app.get('/api/fill-plan/:serviceSlug', handleBuildFillPlan)
+app.post('/api/fill-plan/:serviceSlug', handleBuildFillPlan)
+
+app.get('/api/fill-files/:fileToken', async (req, res) => {
+  try {
+    const fileToken = Array.isArray(req.params.fileToken) ? req.params.fileToken[0] : req.params.fileToken
+    const verified = verifyScopedToken(fileToken, 'fill_file')
+    if (verified.valid === false) {
+      return res.status(401).json({ error: verified.reason })
+    }
+    const { docId, userId } = verified.payload
+    const docRes = await pool.query(
+      'SELECT file_name, mime_type, file_data FROM documents WHERE id = $1 AND (user_id = $2 OR user_id = 1)',
+      [docId, userId]
+    )
+    if (docRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Document not found' })
+    }
+
+    const doc = docRes.rows[0]
+    let base64Str = String(doc.file_data || '')
+    let mimeType = String(doc.mime_type || 'application/octet-stream')
+    if (base64Str.includes(';base64,')) {
+      const [prefix, dataPart] = base64Str.split(';base64,')
+      mimeType = prefix.replace('data:', '') || mimeType
+      base64Str = dataPart
+    }
+
+    const buf = Buffer.from(base64Str, 'base64')
+    res.setHeader('Content-Type', mimeType)
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(doc.file_name || 'document')}"`)
+    return res.send(buf)
+  } catch (error) {
+    console.error('Error serving signed fill file:', error)
+    return res.status(500).json({ error: 'Failed to load document file' })
+  }
+})
+
+app.post('/api/fill-sessions', async (req, res) => {
+  try {
+    const userId = resolveAuthenticatedUserId(req)
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    const { serviceSlug, serviceNameBn, serviceNameEn, officialPortalUrl, planSnapshot } = req.body
+    if (!serviceSlug) {
+      return res.status(400).json({ error: 'serviceSlug is required' })
+    }
+
+    const userRow = await ensureCitizenRow(userId)
+    const effectiveUserId = userRow.id
+
+    const taskId = 'FILL-' + crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()
+    const docketId = 'BD-APP-' + new Date().getFullYear() + '-' + Math.floor(10000 + Math.random() * 90000)
+
+    const appRes = await pool.query(
+      `INSERT INTO applications (docket_id, user_id, service_slug, service_name_bn, service_name_en, status, fill_task_id, current_step, official_portal_url)
+       VALUES ($1, $2, $3, $4, $5, 'documents_ready', $6, 1, $7)
+       RETURNING id, docket_id`,
+      [
+        docketId,
+        effectiveUserId,
+        serviceSlug,
+        serviceNameBn || 'জন্ম নিবন্ধন আবেদন',
+        serviceNameEn || 'Birth Registration Application',
+        taskId,
+        officialPortalUrl || 'https://bdris.gov.bd/br/application',
+      ]
+    )
+
+    const { token: fillToken, expiresAt } = signScopedToken(
+      { scope: 'fill_session', userId: effectiveUserId, taskId, serviceSlug },
+      900
+    )
+
+    await pool.query(
+      `INSERT INTO fill_sessions (task_id, user_id, application_id, service_slug, status, current_step, plan_snapshot, expires_at)
+       VALUES ($1, $2, $3, $4, 'documents_ready', 1, $5, $6)`,
+      [taskId, effectiveUserId, appRes.rows[0].id, serviceSlug, JSON.stringify(planSnapshot || {}), expiresAt]
+    )
+
+    return res.status(201).json({
+      taskId,
+      fillToken,
+      expiresAt,
+      applicationId: appRes.rows[0].id,
+      docketId: appRes.rows[0].docket_id,
+    })
+  } catch (error) {
+    console.error('Error creating fill session:', error)
+    return res.status(500).json({ error: 'Failed to create fill session' })
+  }
+})
+
+app.post('/api/fill-sessions/:taskId/events', async (req, res) => {
+  try {
+    const origin = req.headers.origin
+    if (origin && !isAllowedOrigin(origin)) {
+      return res.status(403).json({ error: 'Origin not allowed' })
+    }
+
+    const authHeader = req.headers.authorization || ''
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+    const verified = verifyScopedToken(token, 'fill_session')
+    if (verified.valid === false) {
+      return res.status(401).json({ error: verified.reason })
+    }
+
+    const taskId = Array.isArray(req.params.taskId) ? req.params.taskId[0] : req.params.taskId
+    if (verified.payload.taskId !== taskId) {
+      return res.status(403).json({ error: 'Token does not match taskId' })
+    }
+
+    const { step, status, checkpoint, trackingNumber, messageBn, messageEn, filledCount, totalCount } = req.body
+    if (!status) {
+      return res.status(400).json({ error: 'status is required' })
+    }
+
+    await pool.query(
+      `INSERT INTO fill_session_events (task_id, step, status, checkpoint, tracking_number, message_bn, message_en)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [taskId, step ?? null, status, checkpoint ?? null, trackingNumber ?? null, messageBn ?? null, messageEn ?? null]
+    )
+
+    const sessionRes = await pool.query(
+      `UPDATE fill_sessions
+       SET status = $1,
+           current_step = COALESCE($2, current_step),
+           checkpoint = $3,
+           tracking_number = COALESCE($4, tracking_number),
+           filled_count = COALESCE($5, filled_count),
+           total_count = COALESCE($6, total_count),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE task_id = $7
+       RETURNING application_id`,
+      [status, step ?? null, checkpoint ?? null, trackingNumber ?? null, filledCount ?? null, totalCount ?? null, taskId]
+    )
+
+    if (sessionRes.rows[0]?.application_id) {
+      await pool.query(
+        `UPDATE applications
+         SET status = $1,
+             current_step = COALESCE($2, current_step),
+             checkpoint = $3,
+             tracking_number = COALESCE($4, tracking_number),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $5`,
+        [status, step ?? null, checkpoint ?? null, trackingNumber ?? null, sessionRes.rows[0].application_id]
+      )
+    }
+
+    return res.json({ ok: true, taskId, status })
+  } catch (error) {
+    console.error('Error recording fill session event:', error)
+    return res.status(500).json({ error: 'Failed to record fill session event' })
+  }
+})
+
+app.get('/api/fill-sessions/:taskId', async (req, res) => {
+  try {
+    const { taskId } = req.params
+    const sessionRes = await pool.query(
+      'SELECT task_id, service_slug, status, current_step, checkpoint, tracking_number, filled_count, total_count, expires_at, updated_at FROM fill_sessions WHERE task_id = $1',
+      [taskId]
+    )
+    if (sessionRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Fill session not found' })
+    }
+    const eventsRes = await pool.query(
+      'SELECT id, step, status, checkpoint, tracking_number, message_bn, message_en, created_at FROM fill_session_events WHERE task_id = $1 ORDER BY id ASC',
+      [taskId]
+    )
+    return res.json({ session: sessionRes.rows[0], events: eventsRes.rows })
+  } catch (error) {
+    console.error('Error fetching fill session:', error)
+    return res.status(500).json({ error: 'Failed to fetch fill session' })
   }
 })
 

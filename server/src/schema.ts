@@ -40,6 +40,8 @@ export async function initDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
 
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_data JSONB NOT NULL DEFAULT '{}'::jsonb;
+
       -- Ensure demo citizen exists for seamless sandbox & guest sessions
       INSERT INTO users (id, full_name, phone, email, password_hash, citizen_id)
       VALUES (1, 'আহমেদ জামিল', '+8801712345678', 'jamil.citizen@dishari.bd', 'demo1234', 'BD-USER-782')
@@ -81,6 +83,46 @@ export async function initDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);
       CREATE INDEX IF NOT EXISTS idx_applications_docket_id ON applications(docket_id);
+
+      ALTER TABLE applications ADD COLUMN IF NOT EXISTS fill_task_id VARCHAR(64);
+      ALTER TABLE applications ADD COLUMN IF NOT EXISTS tracking_number VARCHAR(100);
+      ALTER TABLE applications ADD COLUMN IF NOT EXISTS checkpoint VARCHAR(50);
+      ALTER TABLE applications ADD COLUMN IF NOT EXISTS current_step INT DEFAULT 0;
+
+      CREATE TABLE IF NOT EXISTS fill_sessions (
+        id SERIAL PRIMARY KEY,
+        task_id VARCHAR(64) UNIQUE NOT NULL,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        application_id INT REFERENCES applications(id) ON DELETE SET NULL,
+        service_slug VARCHAR(100) NOT NULL,
+        status VARCHAR(50) NOT NULL DEFAULT 'created',
+        current_step INT DEFAULT 0,
+        checkpoint VARCHAR(50),
+        tracking_number VARCHAR(100),
+        filled_count INT DEFAULT 0,
+        total_count INT DEFAULT 0,
+        plan_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+        expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_fill_sessions_task_id ON fill_sessions(task_id);
+      CREATE INDEX IF NOT EXISTS idx_fill_sessions_user_id ON fill_sessions(user_id);
+
+      CREATE TABLE IF NOT EXISTS fill_session_events (
+        id SERIAL PRIMARY KEY,
+        task_id VARCHAR(64) NOT NULL REFERENCES fill_sessions(task_id) ON DELETE CASCADE,
+        step INT,
+        status VARCHAR(50) NOT NULL,
+        checkpoint VARCHAR(50),
+        tracking_number VARCHAR(100),
+        message_bn TEXT,
+        message_en TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_fill_session_events_task_id ON fill_session_events(task_id);
     `)
     console.log('✅ PostgreSQL schema verified: demo citizen, services, users, documents & applications ready.')
   } finally {

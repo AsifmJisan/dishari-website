@@ -89,17 +89,14 @@ export function HeroSection() {
           {/* Left Column: Direct Headline, Search Box, Quick Links & Civic Notice */}
           <div className="lg:col-span-7">
             {/* Headline — Bold, authoritative Windows 10 typography */}
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-neutral-900 tracking-tight leading-tight max-w-2xl">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-neutral-900 tracking-tight leading-[1.35] max-w-2xl">
               {lang === 'bn' ? (
-                <>
-                  সরকারি সেবা এখন আপনার হাতের
-                  <span className="text-[#006A4E]"> মুঠোয়</span>
-                </>
+                <>সরকারি সেবা এখন আপনার হাতের মুঠোয়</>
               ) : (
                 <>
                   Government Services, Now
                   <br />
-                  <span className="text-[#006A4E]">Within Your Reach</span>
+                  Within Your Reach
                 </>
               )}
             </h1>
@@ -126,7 +123,7 @@ export function HeroSection() {
                     if (results.length > 0) setDropdownOpen(true)
                   }}
                   placeholder={t('hero', 'searchPlaceholder', lang)}
-                  className="flex-1 h-full bg-transparent outline-none text-sm sm:text-base placeholder:text-neutral-400 font-medium text-neutral-900"
+                  className="flex-1 h-full bg-transparent outline-none text-sm sm:text-base placeholder:text-neutral-600 font-medium text-neutral-900"
                 />
                 {query && (
                   <button
@@ -203,8 +200,8 @@ export function HeroSection() {
 
             {/* Quick Filter Tags (Flat Windows 10 chips) */}
             <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider mr-1">
-                {t('hero', 'popular', lang)}:
+              <span className="text-xs font-bold text-neutral-700 uppercase tracking-wider mr-1">
+                {t('hero', 'popular', lang)}
               </span>
               {quickTags.map((tag) => (
                 <button
@@ -212,7 +209,7 @@ export function HeroSection() {
                   onClick={() => {
                     setQuery(tag.query)
                   }}
-                  className="bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 hover:border-[#006A4E] px-2.5 py-1 text-xs font-medium text-neutral-700 transition-colors cursor-pointer rounded-none"
+                  className="bg-neutral-50 hover:bg-neutral-100 border border-neutral-300 hover:border-[#006A4E] px-2.5 py-1 text-xs font-medium text-neutral-800 transition-colors cursor-pointer rounded-none"
                 >
                   {tag.label}
                 </button>

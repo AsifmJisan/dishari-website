@@ -43,6 +43,7 @@ import {
 } from 'lucide-react'
 import type { CitizenDocument, DocType } from '@/types'
 import { uploadDocument, deleteDocument, scanDocumentOCR, type UserProfile } from '@/lib/api'
+import LockerProfileCard from '@/components/dashboard/LockerProfileCard'
 import { win10DialogBackdropMotion, win10DialogMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
@@ -203,6 +204,7 @@ function autoDetectDocType(meta?: Record<string, any> | null): DocType | null {
 
 export default function DocumentLocker({ documents, onRefresh, lang, user, externalUploadTrigger }: DocumentLockerProps) {
   const isBn = lang === 'bn'
+  const [profileRefreshKey, setProfileRefreshKey] = useState(0)
 
   // Persistent optimistic local documents state
   const [localDocs, setLocalDocs] = useState<CitizenDocument[]>(() => {
@@ -473,6 +475,7 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
 
       setLocalDocs((prev) => [newDoc, ...prev.filter((d) => d.id !== newDoc.id)])
       setInspectedDoc(newDoc)
+      setProfileRefreshKey((k) => k + 1)
 
       // Auto-switch to folder containing this document
       const targetCategory = DOC_TYPES.find((t) => t.type === targetDocType)?.category || 'vital'
@@ -621,6 +624,9 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* ─── Structured Citizen Profile & OCR Fields ──────────────────────── */}
+      <LockerProfileCard userId={user?.id || 1} lang={lang} refreshKey={profileRefreshKey} />
 
       {/* ─── Google Drive Style Top Command & Breadcrumb Bar ───────────────── */}
       <div className="border border-neutral-200 bg-white p-3.5 sm:p-4 rounded-none shadow-xs space-y-3.5">

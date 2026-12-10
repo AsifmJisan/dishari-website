@@ -313,7 +313,7 @@ export function PersonalizedFeed({ user }: PersonalizedFeedProps) {
 
             <Link
               href="/dashboard"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-neutral-800 bg-neutral-900 hover:bg-[#006A4E] text-white text-xs font-bold uppercase tracking-wider rounded-none transition-colors win-press"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-900 text-xs font-bold uppercase tracking-wider rounded-none transition-colors win-press"
             >
               <span>{isBn ? 'সম্পূর্ণ ড্যাশবোর্ড' : 'Full Dashboard'}</span>
               <ArrowRight className="w-3.5 h-3.5" />

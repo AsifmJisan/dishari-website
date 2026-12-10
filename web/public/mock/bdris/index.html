@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>জন্ম নিবন্ধন আবেদন (Mock BDRIS) — bdris.gov.bd</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: 'Segoe UI', 'Noto Sans Bengali', system-ui, sans-serif;
+        background: #f1f5f9;
+        color: #0f172a;
+      }
+      .gov-header {
+        background: #006a4e;
+        color: #fff;
+        padding: 14px 24px;
+        border-bottom: 4px solid #f42a41;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .gov-header h1 { margin: 0; font-size: 18px; }
+      .gov-badge {
+        background: rgba(255, 255, 255, 0.18);
+        padding: 4px 10px;
+        font-size: 12px;
+        border-radius: 4px;
+      }
+      .container {
+        max-width: 780px;
+        margin: 24px auto;
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        padding: 24px;
+      }
+      .stepper {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+      .step-pill {
+        padding: 8px;
+        text-align: center;
+        font-size: 12px;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        color: #475569;
+      }
+      .step-pill.active {
+        background: #ecfdf5;
+        border-color: #006a4e;
+        color: #006a4e;
+        font-weight: 700;
+      }
+      .step-pill.done {
+        background: #006a4e;
+        border-color: #006a4e;
+        color: #fff;
+      }
+      .step-panel { display: none; }
+      .step-panel.active { display: block; }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 14px;
+      }
+      .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+      label { font-size: 13px; font-weight: 600; color: #1e293b; }
+      input[type='text'], input[type='date'], select, textarea {
+        padding: 9px 10px;
+        border: 1px solid #94a3b8;
+        font-size: 14px;
+        width: 100%;
+      }
+      .radio-group { display: flex; gap: 16px; padding: 8px 0; }
+      .radio-group label { font-weight: 400; display: flex; align-items: center; gap: 6px; }
+      .actions {
+        margin-top: 20px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      button {
+        padding: 10px 18px;
+        font-size: 14px;
+        font-weight: 700;
+        border: 1px solid #006a4e;
+        background: #006a4e;
+        color: #fff;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: #fff;
+        color: #334155;
+        border-color: #94a3b8;
+      }
+      .captcha-box {
+        margin-top: 16px;
+        padding: 16px;
+        background: #fffbeb;
+        border: 2px dashed #d97706;
+      }
+      .captcha-code {
+        display: inline-block;
+        font-family: monospace;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: 6px;
+        background: #1e293b;
+        color: #f8fafc;
+        padding: 8px 16px;
+        user-select: none;
+        margin-bottom: 10px;
+      }
+      .review-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 16px;
+      }
+      .review-table td {
+        border: 1px solid #e2e8f0;
+        padding: 8px 10px;
+        font-size: 13px;
+      }
+      .review-table td:first-child { font-weight: 600; background: #f8fafc; width: 38%; }
+      .tracking-card {
+        background: #ecfdf5;
+        border: 2px solid #10b981;
+        padding: 20px;
+        text-align: center;
+      }
+      .tracking-num {
+        font-family: monospace;
+        font-size: 24px;
+        font-weight: 800;
+        color: #065f46;
+        margin: 10px 0;
+      }
+      .error-msg { color: #dc2626; font-size: 13px; margin-top: 6px; font-weight: 600; }
+      .file-status { font-size: 12px; color: #006a4e; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <header class="gov-header">
+      <div>
+        <h1>জন্ম ও মৃত্যু নিবন্ধন (Mock BDRIS Portal)</h1>
+        <div style="font-size: 12px; opacity: 0.9">নতুন জন্ম নিবন্ধনের জন্য আবেদন</div>
+      </div>
+      <span class="gov-badge">DEV MOCK • bdris.gov.bd/br/application</span>
+    </header>
+
+    <main class="container">
+      <div class="stepper" id="stepper">
+        <div class="step-pill active" data-step="1">১. অফিস ও ঠিকানা</div>
+        <div class="step-pill" data-step="2">২. শিশুর তথ্য</div>
+        <div class="step-pill" data-step="3">৩. মাতা-পিতা</div>
+        <div class="step-pill" data-step="4">৪. কাগজ ও ক্যাপচা</div>
+        <div class="step-pill" data-step="5">৫. পর্যালোচনা</div>
+      </div>
+
+      <!-- STEP 1: Delivery Address & Office -->
+      <section class="step-panel active" id="step-office" data-step-id="office">
+        <h2>ধাপ ১: নিবন্ধন কার্যালয় ও ডেলিভারি ঠিকানা</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="division">বিভাগ (Division)</label>
+            <select id="division" name="division">
+              <option value="">নির্বাচন করুন</option>
+              <option value="1">ঢাকা</option>
+              <option value="2">চট্টগ্রাম</option>
+              <option value="3">রাজশাহী</option>
+              <option value="4">খুলনা</option>
+              <option value="5">সিলেট</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="district">জেলা (District)</label>
+            <select id="district" name="district">
+              <option value="">নির্বাচন করুন</option>
+              <option value="101">ঢাকা</option>
+              <option value="102">গাজীপুর</option>
+              <option value="201">চট্টগ্রাম</option>
+              <option value="301">রাজশাহী</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="upazila">উপজেলা / সিটি কর্পোরেশন</label>
+            <input type="text" id="upazila" name="upazila" placeholder="যেমন: ধানমন্ডি" />
+          </div>
+          <div class="field">
+            <label for="officeName">নিবন্ধক কার্যালয়</label>
+            <input type="text" id="officeName" name="officeName" placeholder="যেমন: ঢাকা দক্ষিণ সিটি কর্পোরেশন" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="deliveryAddress">সনদ ডেলিভারির ঠিকানা</label>
+          <input type="text" id="deliveryAddress" name="deliveryAddress" placeholder="বাসা, সড়ক, এলাকা" />
+        </div>
+        <div class="actions">
+          <span></span>
+          <button type="button" id="btnNextStep1">পরবর্তী ধাপ →</button>
+        </div>
+      </section>
+
+      <!-- STEP 2: Child's Details -->
+      <section class="step-panel" id="step-child" data-step-id="child">
+        <h2>ধাপ ২: নিবন্ধনাধীন ব্যক্তির (শিশুর) তথ্য</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="childNameBn">নামের পূর্ণরূপ (বাংলায়) * [Controlled]</label>
+            <input type="text" id="childNameBn" name="childNameBn" placeholder="বাংলায় নাম" />
+          </div>
+          <div class="field">
+            <label for="childNameEn">Full Name (English) *</label>
+            <input type="text" id="childNameEn" name="childNameEn" placeholder="Name in English" />
+          </div>
+          <div class="field">
+            <label for="childDob">জন্ম তারিখ (Date of Birth) *</label>
+            <input type="date" id="childDob" name="childDob" />
+          </div>
+          <div class="field">
+            <label>লিঙ্গ (Gender) *</label>
+            <div class="radio-group" id="genderGroup">
+              <label><input type="radio" name="childGender" value="M" /> পুরুষ (Male)</label>
+              <label><input type="radio" name="childGender" value="F" /> নারী (Female)</label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="birthCountry">জন্মস্থান (দেশ)</label>
+            <select id="birthCountry" name="birthCountry">
+              <option value="">নির্বাচন করুন</option>
+              <option value="BD">বাংলাদেশ (Bangladesh)</option>
+              <option value="OTHER">অন্যান্য</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="birthOrder">পিতা-মাতার কততম সন্তান</label>
+            <select id="birthOrder" name="birthOrder">
+              <option value="">নির্বাচন করুন</option>
+              <option value="1">১ম</option>
+              <option value="2">২য়</option>
+              <option value="3">৩য়</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="childAddressBn">স্থায়ী ঠিকানা (বাংলায়)</label>
+            <input type="text" id="childAddressBn" name="childAddressBn" />
+          </div>
+          <div class="field">
+            <label for="childAddressEn">Permanent Address (English)</label>
+            <input type="text" id="childAddressEn" name="childAddressEn" />
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="secondary" id="btnPrevStep2">← পূর্ববর্তী</button>
+          <button type="button" id="btnNextStep2">পরবর্তী ধাপ →</button>
+        </div>
+      </section>
+
+      <!-- STEP 3: Parents' Details -->
+      <section class="step-panel" id="step-parents" data-step-id="parents">
+        <h2>ধাপ ৩: পিতা ও মাতার তথ্য</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="fatherNameBn">পিতার নাম (বাংলায়)</label>
+            <input type="text" id="fatherNameBn" name="fatherNameBn" />
+          </div>
+          <div class="field">
+            <label for="fatherNameEn">Father's Name (English)</label>
+            <input type="text" id="fatherNameEn" name="fatherNameEn" />
+          </div>
+          <div class="field">
+            <label for="fatherNid">পিতার এনআইডি / জন্ম নিবন্ধন নম্বর</label>
+            <input type="text" id="fatherNid" name="fatherNid" />
+          </div>
+          <div class="field">
+            <label for="fatherNationality">পিতার জাতীয়তা</label>
+            <select id="fatherNationality" name="fatherNationality">
+              <option value="">নির্বাচন করুন</option>
+              <option value="1">বাংলাদেশী</option>
+              <option value="2">অন্যান্য</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="motherNameBn">মাতার নাম (বাংলায়)</label>
+            <input type="text" id="motherNameBn" name="motherNameBn" />
+          </div>
+          <div class="field">
+            <label for="motherNameEn">Mother's Name (English)</label>
+            <input type="text" id="motherNameEn" name="motherNameEn" />
+          </div>
+          <div class="field">
+            <label for="motherNid">মাতার এনআইডি / জন্ম নিবন্ধন নম্বর</label>
+            <input type="text" id="motherNid" name="motherNid" />
+          </div>
+          <div class="field">
+            <label for="motherNationality">মাতার জাতীয়তা</label>
+            <select id="motherNationality" name="motherNationality">
+              <option value="">নির্বাচন করুন</option>
+              <option value="1">বাংলাদেশী</option>
+              <option value="2">অন্যান্য</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="secondary" id="btnPrevStep3">← পূর্ববর্তী</button>
+          <button type="button" id="btnNextStep3">পরবর্তী ধাপ →</button>
+        </div>
+      </section>
+
+      <!-- STEP 4: Document Upload + CAPTCHA -->
+      <section class="step-panel" id="step-documents" data-step-id="documents">
+        <h2>ধাপ ৪: কাগজপত্র সংযুক্তি ও ক্যাপচা যাচাই</h2>
+        <div class="field">
+          <label for="hospitalCertUpload">হাসপাতালের জন্ম সনদ / টিকা কার্ড (PDF/JPG/PNG) *</label>
+          <input type="file" id="hospitalCertUpload" name="hospitalCertUpload" accept=".pdf,.jpg,.jpeg,.png" />
+          <div class="file-status" id="hospitalCertStatus">কোনো ফাইল সংযুক্ত হয়নি</div>
+        </div>
+
+        <div class="captcha-box" id="captchaSection">
+          <div style="font-size: 13px; font-weight: 700; margin-bottom: 6px;">
+            নিরাপত্তা যাচাই (CAPTCHA) — নিচের কোডটি লিখুন:
+          </div>
+          <div class="captcha-code" id="captchaImage">7K4M9</div>
+          <div class="field" style="max-width: 240px;">
+            <label for="captchaInput">ক্যাপচা কোড</label>
+            <input type="text" id="captchaInput" name="captchaInput" placeholder="কোড লিখুন (7K4M9)" />
+          </div>
+          <div class="error-msg" id="captchaError"></div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="secondary" id="btnPrevStep4">← পূর্ববর্তী</button>
+          <button type="button" id="btnNextStep4">পর্যালোচনায় যান →</button>
+        </div>
+      </section>
+
+      <!-- STEP 5: Review & Submit -->
+      <section class="step-panel" id="step-review" data-step-id="review">
+        <h2>ধাপ ৫: আবেদন পর্যালোচনা ও চূড়ান্ত জমা</h2>
+        <p style="font-size: 13px; color: #475569;">
+          সব তথ্য যাচাই করে নিচের <strong>&ldquo;আবেদন জমা দিন&rdquo;</strong> বাটনে ক্লিক করুন।
+        </p>
+        <table class="review-table" id="reviewSummaryTable"></table>
+        <div class="actions">
+          <button type="button" class="secondary" id="btnPrevStep5">← সংশোধন করুন</button>
+          <button type="button" id="btnFinalSubmit">আবেদন জমা দিন</button>
+        </div>
+      </section>
+
+      <!-- STEP 6: Confirmation -->
+      <section class="step-panel" id="step-confirmation" data-step-id="confirmation">
+        <div class="tracking-card">
+          <h2>আপনার আবেদন সফলভাবে জমা হয়েছে!</h2>
+          <p>আবেদন ট্র্যাকিং নম্বর সংরক্ষণ করুন:</p>
+          <div class="tracking-num" id="trackingNumber">BDRIS-2026-849201</div>
+          <p style="font-size: 13px; color: #334155;">
+            এই নম্বরটি দিশারী ড্যাশবোর্ডে স্বয়ংক্রিয়ভাবে সংরক্ষিত হবে।
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -2429,6 +2429,117 @@ export async function seedDatabase() {
       ])
     }
     console.log(`✅ Successfully seeded ${officialServicesData.length} government services into database!`)
+
+    // Seed demo citizen profile_data & sample locker documents for user id=1 if not yet populated
+    const demoProfile = {
+      full_name_bn: 'আয়ান আহমেদ',
+      full_name_en: 'Ayan Ahmed',
+      dob: '2024-05-14',
+      gender: 'পুরুষ',
+      blood_group: 'O+',
+      nid_number: '1990269123456',
+      br_number: '20242691234567890',
+      father_name_bn: 'আহমেদ জামিল',
+      father_name_en: 'Ahmed Jamil',
+      father_nid: '1990269123456',
+      mother_name_bn: 'তানজিলা রহমান',
+      mother_name_en: 'Tanzila Rahman',
+      mother_nid: '1993269654321',
+      division: 'ঢাকা',
+      district: 'ঢাকা',
+      upazila: 'ধানমন্ডি',
+      office_name: 'ঢাকা দক্ষিণ সিটি কর্পোরেশন (অঞ্চল-১)',
+      address_bn: 'বাড়ি ১২, রোড ৪, ধানমন্ডি, ঢাকা-১২০৫',
+      address_en: 'House 12, Road 4, Dhanmondi, Dhaka-1205',
+      ssc_roll: '145892',
+      ssc_board: 'Dhaka',
+      ssc_year: '2018',
+      hsc_roll: '234510',
+      hsc_board: 'Dhaka',
+      hsc_year: '2020',
+      reg_no: '1510928374',
+    }
+
+    await client.query(
+      `UPDATE users
+       SET profile_data = $1::jsonb || COALESCE(profile_data, '{}'::jsonb)
+       WHERE id = 1`,
+      [JSON.stringify(demoProfile)]
+    )
+
+    const existingDocs = await client.query('SELECT COUNT(*) FROM documents WHERE user_id = 1')
+    if (parseInt(existingDocs.rows[0].count, 10) === 0) {
+      const sampleFileBase64 =
+        'data:text/plain;base64,' + Buffer.from('Dishari Verified Demo Document', 'utf8').toString('base64')
+      const demoDocs = [
+        {
+          doc_type: 'nid_front',
+          file_name: 'ahmed-jamil-nid-front.txt',
+          mime_type: 'text/plain',
+          extracted_meta: {
+            doc_title: 'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার - জাতীয় পরিচয়পত্র',
+            full_name_bn: 'আহমেদ জামিল',
+            full_name_en: 'Ahmed Jamil',
+            id_number: '1990269123456',
+            dob: '15/08/1990',
+            blood_group: 'O+',
+          },
+        },
+        {
+          doc_type: 'nid_back',
+          file_name: 'ahmed-jamil-nid-back.txt',
+          mime_type: 'text/plain',
+          extracted_meta: {
+            doc_title: 'জাতীয় পরিচয়পত্র (পেছনের পাতা)',
+            address: 'বাড়ি ১২, রোড ৪, ধানমন্ডি, ঢাকা-১২০৫',
+            blood_group: 'O+',
+          },
+        },
+        {
+          doc_type: 'birth_certificate',
+          file_name: 'hospital-birth-certificate.txt',
+          mime_type: 'text/plain',
+          extracted_meta: {
+            doc_title: 'জন্ম নিবন্ধন / হাসপাতালের জন্ম সনদ',
+            full_name_bn: 'আয়ান আহমেদ',
+            full_name_en: 'Ayan Ahmed',
+            dob: '14/05/2024',
+            gender: 'পুরুষ',
+            father_name: 'আহমেদ জামিল',
+            mother_name: 'তানজিলা রহমান',
+            address: 'বাড়ি ১২, রোড ৪, ধানমন্ডি, ঢাকা-১২০৫',
+          },
+        },
+        {
+          doc_type: 'educational_transcript',
+          file_name: 'ssc-admit-card-dhaka.txt',
+          mime_type: 'text/plain',
+          extracted_meta: {
+            doc_title: 'মাধ্যমিক স্কুল সার্টিফিকেট (SSC) প্রবেশপত্র',
+            exam_name: 'SSC',
+            roll: '145892',
+            reg_no: '1510928374',
+            board: 'Dhaka',
+          },
+        },
+      ]
+
+      for (const doc of demoDocs) {
+        await client.query(
+          `INSERT INTO documents (user_id, doc_type, file_name, file_size, mime_type, file_data, verified, extracted_meta)
+           VALUES (1, $1, $2, $3, $4, $5, true, $6)`,
+          [
+            doc.doc_type,
+            doc.file_name,
+            sampleFileBase64.length,
+            doc.mime_type,
+            sampleFileBase64,
+            JSON.stringify(doc.extracted_meta),
+          ]
+        )
+      }
+      console.log('✅ Seeded demo citizen profile_data and 4 mock locker documents for user id=1!')
+    }
   } catch (err) {
     console.error('❌ Error during seeding:', err)
     throw err

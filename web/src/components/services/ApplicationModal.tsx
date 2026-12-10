@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import type { Service, CitizenDocument, CitizenApplication } from '@/types'
 import { createApplication, type UserProfile } from '@/lib/api'
+import AutofillPreflightModal from '@/components/services/AutofillPreflightModal'
 import {
   win10DialogBackdropMotion,
   win10DialogMotion,
@@ -42,6 +43,7 @@ export default function ApplicationModal({
   const [botStep, setBotStep] = useState<number>(0)
   const [createdApp, setCreatedApp] = useState<CitizenApplication | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [showAutofill, setShowAutofill] = useState(false)
 
   // Document matching
   const attachedDocNames: string[] = []
@@ -467,7 +469,15 @@ export default function ApplicationModal({
               )}
 
               {/* Modal Actions */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-neutral-200">
+                <button
+                  type="button"
+                  onClick={() => setShowAutofill(true)}
+                  className="min-h-[42px] px-4 border border-neutral-900 bg-neutral-900 hover:bg-[#006A4E] text-white font-bold text-xs rounded-none inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'অটো-ফিল শুরু করুন' : 'Start Autofill'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={onClose}
@@ -559,6 +569,14 @@ export default function ApplicationModal({
           )}
         </AnimatePresence>
       </motion.div>
+      {showAutofill && (
+        <AutofillPreflightModal
+          service={service}
+          user={user}
+          lang={lang}
+          onClose={() => setShowAutofill(false)}
+        />
+      )}
     </div>
   )
 }

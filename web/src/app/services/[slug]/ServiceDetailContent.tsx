@@ -33,7 +33,9 @@ import { fetchServiceBySlug, fetchDocuments, type UserProfile } from '@/lib/api'
 import { useLanguage } from '@/lib/language-context'
 import { t } from '@/lib/translations'
 import ApplicationModal from '@/components/services/ApplicationModal'
+import AutofillPreflightModal from '@/components/services/AutofillPreflightModal'
 import SmartBagChecker from '@/components/services/SmartBagChecker'
+import ExtensionStatusBadge from '@/components/shared/ExtensionStatusBadge'
 
 const CATEGORY_ICONS: Record<ServiceCategory, React.ElementType> = {
   identity: IdCard,
@@ -88,6 +90,7 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [userDocs, setUserDocs] = useState<CitizenDocument[]>([])
   const [showAppModal, setShowAppModal] = useState<boolean>(false)
+  const [showAutofillModal, setShowAutofillModal] = useState<boolean>(false)
 
   // Check login and fetch user documents
   useEffect(() => {
@@ -102,6 +105,9 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
             setUserDocs(docs)
           }
         })
+        if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autofill') === '1') {
+          setShowAutofillModal(true)
+        }
       }
     } catch {}
   }, [])
@@ -239,7 +245,7 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
               className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-neutral-600 hover:text-[#006A4E] transition-colors group"
             >
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
-              <span>← {t('serviceDetail', 'backToServices', lang)}</span>
+              <span>{t('serviceDetail', 'backToServices', lang)}</span>
             </Link>
 
             <div className="flex items-center gap-2 font-mono text-xs text-neutral-500">
@@ -285,20 +291,23 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
               </div>
             </div>
 
-            {/* Official Stamp Box — Windows 10 KPI tile */}
-            <div className="border border-neutral-200 bg-white p-4 text-center shrink-0 min-w-[190px] rounded-none shadow-xs border-t-3 border-t-[#006A4E]">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-neutral-500 block">
-                {lang === 'bn' ? 'সরকারি তথ্যভাণ্ডার' : 'Official Repository'}
+            {/* Source & Verification Box — Windows 10 flat tile */}
+            <div className="border border-neutral-200 bg-white p-4 shrink-0 min-w-[210px] rounded-none">
+              <span className="text-xs font-semibold text-neutral-600 block">
+                {/* TODO: populate per-service verification date from DB */}
+                {lang === 'bn' ? 'সর্বশেষ যাচাই: TODO' : 'Last verified: TODO'}
               </span>
-              <div className="my-1 flex justify-center">
-                <ShieldCheck className="w-7 h-7 text-[#006A4E]" />
-              </div>
-              <span className="text-xs font-bold text-neutral-900 block">
-                {lang === 'bn' ? '১০০% নির্ভুল গেজেট তথ্য' : '100% Verified Gazette Info'}
-              </span>
-              <span className="text-[10px] text-neutral-500 block mt-0.5">
-                {lang === 'bn' ? 'মধ্যস্বত্বভোগী ছাড়াই আবেদনযোগ্য' : 'Direct application without middlemen'}
-              </span>
+              {service.official_url && service.official_url !== '#' && (
+                <a
+                  href={service.official_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#006A4E] hover:underline"
+                >
+                  <span>{lang === 'bn' ? 'অফিসিয়াল উৎস দেখুন' : 'Official source'}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
             </div>
           </div>
 
@@ -479,13 +488,10 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
 
                   {/* Step Content */}
                   <div className="bg-white border border-neutral-200 p-4.5 sm:p-5 rounded-none shadow-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-neutral-100">
+                    <div className="pb-2 mb-2 border-b border-neutral-100">
                       <h3 className="text-base sm:text-lg font-bold text-neutral-900">
                         {st.title_bn}
                       </h3>
-                      <span className="font-mono text-xs font-semibold text-neutral-500 uppercase">
-                        {t('serviceDetail', 'step', lang)} {formatNumber(st.step, lang)}
-                      </span>
                     </div>
 
                     <p className="text-xs sm:text-sm text-neutral-700 leading-relaxed">
@@ -691,7 +697,10 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
       </main>
 
       {/* ─── PERSISTENT ACTION BAR (Flat Windows 10 style with Readiness HUD) ─── */}
-      <div className="fixed bottom-0 left-0 right-0 border-t border-neutral-200 bg-white/95 backdrop-blur-md p-3 sm:p-3.5 z-40 shadow-md">
+      <div
+        data-sticky-action-bar
+        className="fixed bottom-0 left-0 right-0 border-t border-neutral-200 bg-white/95 backdrop-blur-md p-3 sm:p-3.5 z-40 shadow-md"
+      >
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
           <div className="min-w-0">
             <span className="font-mono text-[10px] sm:text-xs font-semibold text-neutral-500 uppercase tracking-wide block truncate">
@@ -706,6 +715,7 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <ExtensionStatusBadge lang={lang} />
             {/* Live Document Readiness HUD Pill */}
             {totalDocs > 0 && (
               <a
@@ -740,25 +750,35 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
                 href={service.official_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1.5 border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-800 px-3.5 py-2 text-xs font-semibold rounded-none transition-colors"
+                className="hidden sm:inline-flex items-center gap-1.5 border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-800 px-3.5 h-[44px] text-xs font-semibold rounded-none transition-colors"
               >
-                <span>{t('serviceDetail', 'visitPortal', lang)}</span>
+                <span>{t('serviceDetail', 'visitPortal', lang).replace(/[→↗]/g, '').trim()}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
             {user ? (
-              <button
-                type="button"
-                onClick={() => setShowAppModal(true)}
-                className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-5 sm:px-7 py-2.5 font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2 cursor-pointer shadow-xs"
-              >
-                <span>{t('serviceDetail', 'applyBtn', lang)}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowAutofillModal(true)}
+                  className="border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-900 px-4 h-[44px] font-bold text-xs sm:text-sm rounded-none transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 text-[#006A4E]" />
+                  <span>{lang === 'bn' ? 'অটো-ফিল শুরু করুন' : 'Start Autofill'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAppModal(true)}
+                  className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-5 sm:px-7 h-[44px] font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2 cursor-pointer"
+                >
+                  <span>{t('serviceDetail', 'applyBtn', lang)}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </>
             ) : (
               <Link
                 href="/login"
-                className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-5 sm:px-7 py-2.5 font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2 shadow-xs"
+                className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-5 sm:px-7 h-[44px] font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2"
               >
                 <span>{t('serviceDetail', 'applyBtn', lang)}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -780,6 +800,16 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
           />
         )}
       </AnimatePresence>
+
+      {/* Browser Extension Autofill Pre-flight Modal */}
+      {showAutofillModal && user && (
+        <AutofillPreflightModal
+          service={service}
+          user={user}
+          lang={lang}
+          onClose={() => setShowAutofillModal(false)}
+        />
+      )}
     </div>
   )
 }

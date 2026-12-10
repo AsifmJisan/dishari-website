@@ -88,13 +88,76 @@ export interface CitizenApplication {
   service_slug: string
   service_name_bn: string
   service_name_en: string
-  status: 'ready' | 'submitted' | 'processing' | 'approved'
+  status: string
   applicant_data: Record<string, any>
   documents_attached: string[]
   fee_status: string
   official_portal_url?: string
+  fill_task_id?: string | null
+  tracking_number?: string | null
+  checkpoint?: string | null
+  current_step?: number | null
   submitted_at: string
   updated_at: string
+}
+
+export interface FillPlanMissingItem {
+  field: string
+  labelBn: string
+  labelEn: string
+  hint: string
+}
+
+export interface FillPlanSuggestedItem {
+  field: string
+  value: string
+  suggested: true
+  labelBn: string
+  labelEn: string
+}
+
+export interface FillPlanFileItem {
+  key: string
+  signedUrl: string
+  expiresAt: string
+  fileName: string
+  mimeType: string
+}
+
+export interface FillPlan {
+  serviceSlug: string
+  values: Record<string, string>
+  files: FillPlanFileItem[]
+  missing: FillPlanMissingItem[]
+  suggested: FillPlanSuggestedItem[]
+  coverage: {
+    filled: number
+    total: number
+  }
+}
+
+export interface FillSessionInfo {
+  task_id: string
+  service_slug: string
+  status: string
+  current_step: number
+  checkpoint?: string | null
+  tracking_number?: string | null
+  filled_count?: number
+  total_count?: number
+  expires_at: string
+  updated_at: string
+}
+
+export interface FillSessionEventItem {
+  id: number
+  step: number | null
+  status: string
+  checkpoint?: string | null
+  tracking_number?: string | null
+  message_bn?: string | null
+  message_en?: string | null
+  created_at: string
 }
 
 export interface CitizenDeadline {

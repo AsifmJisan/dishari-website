@@ -101,8 +101,15 @@ export default function Footer() {
           </div>
         </div>
 
+        {/* Independent Citizen Guide Disclaimer — TODO: replace with team-approved final wording */}
+        <div className="mt-8 border border-[#0D8262] bg-[#004D38]/60 px-4 py-3 text-xs text-emerald-50">
+          {lang === 'bn'
+            ? 'বিজ্ঞপ্তি: দিশারী একটি স্বাধীন নাগরিক তথ্য সহায়িকা প্ল্যাটফর্ম — এটি কোনো সরকারি ওয়েবসাইট নয়। আবেদনের জন্য সর্বদা সংশ্লিষ্ট সরকারি পোর্টাল ব্যবহার করুন।'
+            : 'Notice: Dishari is an independent citizen information guide and is not an official government website. Always verify and submit on official government portals.'}
+        </div>
+
         {/* Bottom bar */}
-        <div className="border-t border-[#0D8262]/60 mt-8 pt-5 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-emerald-200/80">
+        <div className="border-t border-[#0D8262]/60 mt-5 pt-5 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-emerald-200/80">
           <p>{t('footer', 'copyright', lang)}</p>
           <p>{t('footer', 'builtBy', lang)}</p>
         </div>

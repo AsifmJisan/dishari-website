@@ -1,8 +1,26 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ClipboardList, Plus, ExternalLink, Printer, CheckCircle, ArrowRight } from 'lucide-react'
-import type { CitizenApplication } from '@/types'
+import { ClipboardList, Plus, ExternalLink, Printer, CheckCircle } from 'lucide-react'
+import type { CitizenApplication, FillSessionInfo } from '@/types'
+import { fetchFillSession } from '@/lib/api'
+
+const AUTOFILL_STAGES = [
+  { key: 'documents_ready', bn: 'কাগজপত্র প্রস্তুত', en: 'Documents ready' },
+  { key: 'filling', bn: 'পূরণ চলছে', en: 'Filling' },
+  { key: 'waiting_user', bn: 'আপনার অপেক্ষায়', en: 'Waiting for you' },
+  { key: 'submitted', bn: 'জমা হয়েছে', en: 'Submitted' },
+  { key: 'tracking_saved', bn: 'ট্র্যাকিং সংরক্ষিত', en: 'Tracking saved' },
+]
+
+function getStageIndex(status: string, trackingNumber?: string | null): number {
+  if (trackingNumber) return 4
+  if (status === 'completed') return 3
+  if (['waiting_captcha', 'waiting_otp', 'waiting_payment', 'needs_review'].includes(status)) return 2
+  if (status === 'filling') return 1
+  return 0
+}
 
 interface ApplicationsListProps {
   applications: CitizenApplication[]
@@ -10,6 +28,37 @@ interface ApplicationsListProps {
 }
 
 export default function ApplicationsList({ applications, lang }: ApplicationsListProps) {
+  const [liveSessions, setLiveSessions] = useState<Record<string, FillSessionInfo>>({})
+
+  useEffect(() => {
+    const activeTasks = applications
+      .map((a) => a.fill_task_id)
+      .filter((id): id is string => Boolean(id))
+
+    if (activeTasks.length === 0) return
+
+    let cancelled = false
+    const poll = async () => {
+      for (const taskId of activeTasks) {
+        try {
+          const data = await fetchFillSession(taskId)
+          if (!cancelled && data?.session) {
+            setLiveSessions((prev) => ({ ...prev, [taskId]: data.session }))
+          }
+        } catch {
+          // Ignore polling error if offline
+        }
+      }
+    }
+
+    poll()
+    const timer = window.setInterval(poll, 3000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [applications])
+
   const handlePrint = (app: CitizenApplication) => {
     const printWindow = window.open('', '_blank')
     if (!printWindow) return
@@ -241,7 +290,7 @@ export default function ApplicationsList({ applications, lang }: ApplicationsLis
   return (
     <div className="space-y-6">
       {/* ─── Top Banner (Windows 10 Flat Tile) ─────────────────────────────── */}
-      <div className="border border-neutral-200 bg-white p-5 sm:p-6 rounded-none shadow-xs border-t-3 border-t-[#006A4E] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="border border-neutral-200 bg-white p-5 sm:p-6 rounded-none flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="font-mono text-xs font-bold text-[#006A4E] uppercase tracking-wider block">
             {lang === 'bn' ? 'আবেদন ট্র্যাকিং কেন্দ্র' : 'Application Tracking Center'}
@@ -290,11 +339,16 @@ export default function ApplicationsList({ applications, lang }: ApplicationsLis
         <div className="space-y-3.5">
           {applications.map((app) => {
             const date = new Date(app.submitted_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US')
+            const live = app.fill_task_id ? liveSessions[app.fill_task_id] : undefined
+            const effectiveStatus = live?.status || app.status
+            const effectiveTracking = live?.tracking_number || app.tracking_number
+            const stageIdx = getStageIndex(effectiveStatus, effectiveTracking)
             return (
               <div
                 key={app.id}
-                className="win-tile p-4.5 sm:p-5 rounded-none shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 border-l-4 border-l-[#006A4E]"
+                className="win-tile p-4.5 sm:p-5 rounded-none shadow-xs flex flex-col gap-3 border-l-4 border-l-[#006A4E]"
               >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span className="font-mono text-xs font-semibold text-neutral-800 bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded-none">
@@ -302,7 +356,27 @@ export default function ApplicationsList({ applications, lang }: ApplicationsLis
                     </span>
                     <span className="font-mono text-xs font-bold text-[#006A4E] bg-emerald-50 border border-emerald-200 px-2 py-0.5 inline-flex items-center gap-1 rounded-none">
                       <CheckCircle className="w-3 h-3 text-[#006A4E]" />
-                      <span>{lang === 'bn' ? 'আবেদন প্রস্তুত' : 'Ready / Active'}</span>
+                      <span>
+                        {effectiveTracking
+                          ? lang === 'bn'
+                            ? `ট্র্যাকিং: ${effectiveTracking}`
+                            : `Tracking: ${effectiveTracking}`
+                          : effectiveStatus === 'waiting_captcha'
+                            ? lang === 'bn'
+                              ? 'আপনার কাজ: ক্যাপচা'
+                              : 'Waiting: CAPTCHA'
+                            : effectiveStatus === 'needs_review'
+                              ? lang === 'bn'
+                                ? 'আপনার কাজ: পর্যালোচনা ও জমা'
+                                : 'Waiting: Review & Submit'
+                              : effectiveStatus === 'filling'
+                                ? lang === 'bn'
+                                  ? 'অটো-ফিল চলছে'
+                                  : 'Autofilling'
+                                : lang === 'bn'
+                                  ? 'আবেদন প্রস্তুত'
+                                  : 'Ready / Active'}
+                      </span>
                     </span>
                     <span className="text-xs text-neutral-500 font-mono">
                       {lang === 'bn' ? 'তারিখ:' : 'Date:'} {date}
@@ -341,6 +415,27 @@ export default function ApplicationsList({ applications, lang }: ApplicationsLis
                     </a>
                   )}
                 </div>
+                </div>
+
+                {app.fill_task_id && (
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-2 border-t border-neutral-100">
+                    {AUTOFILL_STAGES.map((stage, idx) => {
+                      const done = idx <= stageIdx
+                      return (
+                        <div
+                          key={stage.key}
+                          className={`px-2 py-1 text-[11px] font-semibold border text-center ${
+                            done
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                              : 'bg-neutral-50 border-neutral-200 text-neutral-500'
+                          }`}
+                        >
+                          {idx + 1}. {lang === 'bn' ? stage.bn : stage.en}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             )
           })}

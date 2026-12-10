@@ -223,13 +223,6 @@ export function JonobondhuMascot({
           />
         </picture>
 
-        {/* Click Interaction Hitbox */}
-        <button
-          type="button"
-          onClick={handleClick}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer pointer-events-auto"
-          aria-label="জনবন্ধু AI সহকারী চ্যাট খুলুন"
-        />
       </div>
     </div>
   )

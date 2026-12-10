@@ -141,6 +141,9 @@ export function JonobondhuChat() {
   const [isDraggingMascot, setIsDraggingMascot] = useState(false)
   const [isSnappingMascot, setIsSnappingMascot] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
+  const [isFocused, setIsFocused] = useState(false)
+  const [hasOpenDialog, setHasOpenDialog] = useState(false)
+  const [bottomClearance, setBottomClearance] = useState(16)
 
   // Chat Window Draggable Position States
   const [windowPos, setWindowPos] = useState<{ x: number; y: number } | null>(null)
@@ -165,7 +168,7 @@ export function JonobondhuChat() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Mascot DOM Ref
-  const mascotRef = useRef<HTMLDivElement>(null)
+  const mascotRef = useRef<HTMLButtonElement>(null)
 
   // Ref tracking mascot pointer drag
   const dragRef = useRef<{
@@ -211,33 +214,58 @@ export function JonobondhuChat() {
     return typeof window !== 'undefined' ? window.innerHeight : 800
   }, [])
 
-  // Responsive mascot sizing: ultra-compact on mobile phones (64x82px) and sleek on desktop (88x113px)
+  // Responsive mascot sizing: 56px on mobile and 72px on desktop
   const getMascotDimensions = useCallback(() => {
     const vw = getViewportWidth()
     const isMobile = vw < 640
     return {
-      width: isMobile ? 64 : 88,
-      height: isMobile ? 82 : 113,
+      width: isMobile ? 56 : 72,
+      height: isMobile ? 56 : 72,
       isMobile,
     }
   }, [getViewportWidth])
 
-  const { width: MASCOT_WIDTH, height: MASCOT_HEIGHT } = getMascotDimensions()
+  const { width: MASCOT_WIDTH, height: MASCOT_HEIGHT, isMobile } = getMascotDimensions()
   const WINDOW_WIDTH = 440
   const WINDOW_HEIGHT = 600
-  const EDGE_PADDING = 12
+  const EDGE_PADDING = 16
 
-  // Initialize responsive default position on mount
+  // Track open dialogs & sticky bottom bars so mascot never covers controls
+  useEffect(() => {
+    const checkOverlays = () => {
+      const dialogOpen = Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'))
+      setHasOpenDialog(dialogOpen)
+      const stickyBar = document.querySelector('[data-sticky-action-bar]')
+      const mobileNav = window.innerWidth < 1024 ? document.querySelector('nav[aria-label]') : null
+      if (stickyBar) {
+        setBottomClearance(88)
+      } else if (window.innerWidth < 640 || mobileNav) {
+        setBottomClearance(84)
+      } else {
+        setBottomClearance(16)
+      }
+    }
+    checkOverlays()
+    const observer = new MutationObserver(checkOverlays)
+    observer.observe(document.body, { childList: true, subtree: true })
+    window.addEventListener('resize', checkOverlays)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', checkOverlays)
+    }
+  }, [pathname])
+
+  // Initialize responsive bottom-right default position on mount
   useEffect(() => {
     const initPos = () => {
       const vh = getViewportHeight()
-      const defY = Math.max(EDGE_PADDING, Math.min(vh * 0.58, vh - MASCOT_HEIGHT - 60))
+      const defY = Math.max(EDGE_PADDING, vh - MASCOT_HEIGHT - bottomClearance)
       setMascotY((prev) => (prev !== null ? prev : defY))
     }
     initPos()
     window.addEventListener('resize', initPos)
     return () => window.removeEventListener('resize', initPos)
-  }, [getViewportHeight])
+  }, [getViewportHeight, MASCOT_HEIGHT, bottomClearance])
 
   // Trigger welcome guide when opened for the first time
   useEffect(() => {
@@ -318,7 +346,7 @@ export function JonobondhuChat() {
   }, [isOpen])
 
   // ─── POINTER CAPTURE: MASCOT DRAG & EDGE SNAPPING ───
-  const handleMascotPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleMascotPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return
     e.preventDefault()
 
@@ -344,7 +372,7 @@ export function JonobondhuChat() {
     setIsSnappingMascot(false)
   }
 
-  const handleMascotPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleMascotPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== e.pointerId) return
 
@@ -374,7 +402,7 @@ export function JonobondhuChat() {
     setMascotY(boundedY)
   }
 
-  const handleMascotPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleMascotPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== e.pointerId) return
 
@@ -409,7 +437,7 @@ export function JonobondhuChat() {
     setMascotSide(newSide)
   }
 
-  const handleMascotPointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleMascotPointerCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (dragRef.current?.pointerId === e.pointerId) {
       try {
         e.currentTarget.releasePointerCapture(e.pointerId)
@@ -1132,40 +1160,51 @@ export function JonobondhuChat() {
         )}
       </AnimatePresence>
 
-      {/* ─── PEEKING ROBOT MASCOT (STUCK TO SCREEN EDGE, MOVABLE VERTICALLY & DYNAMIC PEEKING) ─── */}
-      <div
+      {/* ─── PEEKING ROBOT MASCOT (BOTTOM-RIGHT 16px INSET, MOVABLE, HIDDEN ON DIALOGS) ─── */}
+      {!hasOpenDialog && (
+      <button
         ref={mascotRef}
+        type="button"
         onPointerDown={handleMascotPointerDown}
         onPointerMove={handleMascotPointerMove}
         onPointerUp={handleMascotPointerUp}
         onPointerCancel={handleMascotPointerCancel}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setIsOpen((prev) => !prev)
+          }
+        }}
         style={{
           position: 'fixed',
-          top: `${actualMascotY}px`,
-          ...(effectiveSide === 'right' ? { right: 0 } : { left: 0 }),
+          top: `${Math.min(actualMascotY, vh - MASCOT_HEIGHT - bottomClearance)}px`,
+          ...(effectiveSide === 'right' ? { right: '16px' } : { left: '16px' }),
           width: `${MASCOT_WIDTH}px`,
           height: `${MASCOT_HEIGHT}px`,
           zIndex: 99999,
           touchAction: 'none',
+          background: 'transparent',
+          border: 'none',
+          padding: 0,
           transform: isMascotPeeking
             ? 'translateX(0px)'
             : effectiveSide === 'right'
-            ? `translateX(${MASCOT_WIDTH + 14}px)`
-            : `translateX(-${MASCOT_WIDTH + 14}px)`,
+            ? `translateX(${MASCOT_WIDTH + 24}px)`
+            : `translateX(-${MASCOT_WIDTH + 24}px)`,
           opacity: isMascotPeeking ? 1 : 0,
           pointerEvents: isMascotPeeking ? 'auto' : 'none',
           transition: isDraggingMascot
             ? 'none'
             : 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease, top 0.22s ease-out, left 0.32s cubic-bezier(0.1, 0.9, 0.2, 1), right 0.32s cubic-bezier(0.1, 0.9, 0.2, 1)',
         }}
-        className={`group select-none ${
+        className={`group select-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006A4E] focus-visible:ring-offset-2 ${
           isDraggingMascot ? 'cursor-grabbing scale-105' : 'cursor-grab hover:scale-105 active:scale-95'
         }`}
-        role="button"
-        tabIndex={0}
-        aria-label={isBn ? 'জনবন্ধু AI সহকারী' : 'Jonobondhu AI Assistant'}
+        aria-label="জনবন্ধু AI খুলুন"
         title={isBn ? 'জনবন্ধু AI (টেনে সরানো যাবে, ক্লিক করলে চ্যাট খুলবে)' : 'Jonobondhu AI (Movable, click to chat)'}
       >
         {/* ─── 3D GLOSSY MULTI-PART ANIMATED MASCOT ─── */}
@@ -1191,7 +1230,7 @@ export function JonobondhuChat() {
 
           {/* Cute Peek-Out Prompt Pill on Hover or Voice Listening */}
           <AnimatePresence>
-            {(isHovered || isListening) && !isOpen && (
+            {(isHovered || isFocused || isListening) && !isOpen && (
               <motion.div
                 initial={{ opacity: 0, scale: 0.85, y: 4 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -1211,7 +1250,8 @@ export function JonobondhuChat() {
             )}
           </AnimatePresence>
         </div>
-      </div>
+      </button>
+      )}
 
       {/* ─── SPEECH BUBBLE CHAT INTERFACE EMANATING DIRECTLY FROM MASCOT ─── */}
       <AnimatePresence>

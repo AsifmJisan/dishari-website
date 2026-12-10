@@ -98,6 +98,14 @@ export default function AboutPage() {
 
   return (
     <div className="min-h-screen bg-[#F5F6F8] text-neutral-900 font-sans pb-24">
+      <div className="max-w-6xl mx-auto px-4 pt-6">
+        {/* Independent Citizen Guide Disclaimer — TODO: replace with team-approved final wording */}
+        <div className="border border-neutral-300 bg-white px-4 py-3 text-xs text-neutral-700 mb-4">
+          {lang === 'bn'
+            ? 'বিজ্ঞপ্তি: দিশারী একটি স্বাধীন নাগরিক সহায়তা গাইড, এটি কোনো সরকারি ওয়েবসাইট বা সরকারি দপ্তর নয়।'
+            : 'Notice: Dishari is an independent citizen guide and is not a government website.'}
+        </div>
+      </div>
       {/* ─── Editorial Header / Gazette Banner (Windows 10 Flat Paper) ─────── */}
       <section className="border-b border-neutral-200 bg-white pt-9 pb-10 px-4">
         <div className="max-w-5xl mx-auto">

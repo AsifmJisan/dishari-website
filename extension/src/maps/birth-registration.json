@@ -1,0 +1,321 @@
+{
+  "service": "birth-registration",
+  "env": "mock",
+  "entryUrls": {
+    "mock": "http://localhost:3000/mock/bdris/index.html",
+    "live": "https://bdris.gov.bd/br/application"
+  },
+  "steps": [
+    {
+      "id": "office",
+      "stepNumber": 1,
+      "titleBn": "ঠিকানা ও অফিস",
+      "titleEn": "Delivery Address & Office",
+      "detect": {
+        "selector": "#step-office.active",
+        "liveSelector": "TODO_SELECTOR",
+        "textIncludes": "নিবন্ধন কার্যালয়"
+      },
+      "fields": [
+        {
+          "from": "office.division",
+          "selector": "#division",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "select",
+          "labelBn": "বিভাগ",
+          "labelEn": "Division",
+          "valueMap": {
+            "ঢাকা": "1",
+            "Dhaka": "1",
+            "চট্টগ্রাম": "2",
+            "Chattogram": "2",
+            "রাজশাহী": "3",
+            "Rajshahi": "3",
+            "খুলনা": "4",
+            "Khulna": "4",
+            "সিলেট": "5",
+            "Sylhet": "5"
+          }
+        },
+        {
+          "from": "office.district",
+          "selector": "#district",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "select",
+          "labelBn": "জেলা",
+          "labelEn": "District",
+          "valueMap": {
+            "ঢাকা": "101",
+            "Dhaka": "101",
+            "গাজীপুর": "102",
+            "Gazipur": "102",
+            "চট্টগ্রাম": "201",
+            "রাজশাহী": "301"
+          }
+        },
+        {
+          "from": "office.upazila",
+          "selector": "#upazila",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "উপজেলা / সিটি কর্পোরেশন",
+          "labelEn": "Upazila / City Corporation"
+        },
+        {
+          "from": "office.officeName",
+          "selector": "#officeName",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "নিবন্ধক কার্যালয়",
+          "labelEn": "Registrar Office"
+        },
+        {
+          "from": "office.deliveryAddress",
+          "selector": "#deliveryAddress",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "ডেলিভারির ঠিকানা",
+          "labelEn": "Delivery Address"
+        }
+      ],
+      "next": {
+        "selector": "#btnNextStep1",
+        "liveSelector": "TODO_SELECTOR",
+        "autoClick": true
+      }
+    },
+    {
+      "id": "child",
+      "stepNumber": 2,
+      "titleBn": "শিশুর তথ্য",
+      "titleEn": "Child Details",
+      "detect": {
+        "selector": "#step-child.active",
+        "liveSelector": "TODO_SELECTOR",
+        "textIncludes": "শিশুর"
+      },
+      "fields": [
+        {
+          "from": "child.nameBn",
+          "selector": "#childNameBn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "শিশুর নাম (বাংলায়)",
+          "labelEn": "Child Name (Bangla)"
+        },
+        {
+          "from": "child.nameEn",
+          "selector": "#childNameEn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "শিশুর নাম (ইংরেজিতে)",
+          "labelEn": "Child Name (English)"
+        },
+        {
+          "from": "child.dob",
+          "selector": "#childDob",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "date",
+          "format": "YYYY-MM-DD",
+          "labelBn": "জন্ম তারিখ",
+          "labelEn": "Date of Birth"
+        },
+        {
+          "from": "child.gender",
+          "selector": "input[name='childGender']",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "radio",
+          "labelBn": "লিঙ্গ",
+          "labelEn": "Gender",
+          "valueMap": {
+            "পুরুষ": "M",
+            "Male": "M",
+            "M": "M",
+            "নারী": "F",
+            "Female": "F",
+            "F": "F"
+          }
+        },
+        {
+          "from": "child.birthCountry",
+          "selector": "#birthCountry",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "select",
+          "labelBn": "জন্মস্থান (দেশ)",
+          "labelEn": "Birth Country",
+          "valueMap": {
+            "বাংলাদেশ": "BD",
+            "Bangladesh": "BD",
+            "BD": "BD"
+          }
+        },
+        {
+          "from": "child.birthOrder",
+          "selector": "#birthOrder",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "select",
+          "labelBn": "সন্তানের ক্রম",
+          "labelEn": "Birth Order"
+        },
+        {
+          "from": "child.addressBn",
+          "selector": "#childAddressBn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "স্থায়ী ঠিকানা (বাংলায়)",
+          "labelEn": "Permanent Address (Bangla)"
+        },
+        {
+          "from": "child.addressEn",
+          "selector": "#childAddressEn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "স্থায়ী ঠিকানা (ইংরেজিতে)",
+          "labelEn": "Permanent Address (English)"
+        }
+      ],
+      "next": {
+        "selector": "#btnNextStep2",
+        "liveSelector": "TODO_SELECTOR",
+        "autoClick": true
+      }
+    },
+    {
+      "id": "parents",
+      "stepNumber": 3,
+      "titleBn": "মাতা-পিতার তথ্য",
+      "titleEn": "Parents Details",
+      "detect": {
+        "selector": "#step-parents.active",
+        "liveSelector": "TODO_SELECTOR",
+        "textIncludes": "পিতা ও মাতার তথ্য"
+      },
+      "fields": [
+        {
+          "from": "father.nameBn",
+          "selector": "#fatherNameBn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "পিতার নাম (বাংলায়)",
+          "labelEn": "Father Name (Bangla)"
+        },
+        {
+          "from": "father.nameEn",
+          "selector": "#fatherNameEn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "পিতার নাম (ইংরেজিতে)",
+          "labelEn": "Father Name (English)"
+        },
+        {
+          "from": "father.nid",
+          "selector": "#fatherNid",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "পিতার এনআইডি / জন্ম নিবন্ধন",
+          "labelEn": "Father NID / BRN"
+        },
+        {
+          "from": "father.nationality",
+          "selector": "#fatherNationality",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "select",
+          "labelBn": "পিতার জাতীয়তা",
+          "labelEn": "Father Nationality",
+          "valueMap": {
+            "বাংলাদেশী": "1",
+            "Bangladeshi": "1"
+          }
+        },
+        {
+          "from": "mother.nameBn",
+          "selector": "#motherNameBn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "মাতার নাম (বাংলায়)",
+          "labelEn": "Mother Name (Bangla)"
+        },
+        {
+          "from": "mother.nameEn",
+          "selector": "#motherNameEn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "মাতার নাম (ইংরেজিতে)",
+          "labelEn": "Mother Name (English)"
+        },
+        {
+          "from": "mother.nid",
+          "selector": "#motherNid",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "মাতার এনআইডি / জন্ম নিবন্ধন",
+          "labelEn": "Mother NID / BRN"
+        },
+        {
+          "from": "mother.nationality",
+          "selector": "#motherNationality",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "select",
+          "labelBn": "মাতার জাতীয়তা",
+          "labelEn": "Mother Nationality",
+          "valueMap": {
+            "বাংলাদেশী": "1",
+            "Bangladeshi": "1"
+          }
+        }
+      ],
+      "next": {
+        "selector": "#btnNextStep3",
+        "liveSelector": "TODO_SELECTOR",
+        "autoClick": true
+      }
+    },
+    {
+      "id": "documents",
+      "stepNumber": 4,
+      "titleBn": "কাগজপত্র ও ক্যাপচা",
+      "titleEn": "Documents & CAPTCHA",
+      "detect": {
+        "selector": "#step-documents.active",
+        "liveSelector": "TODO_SELECTOR",
+        "textIncludes": "কাগজপত্র সংযুক্তি"
+      },
+      "fields": [
+        {
+          "from": "documents.hospital_certificate",
+          "selector": "#hospitalCertUpload",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "file",
+          "labelBn": "হাসপাতালের জন্ম সনদ",
+          "labelEn": "Hospital Birth Certificate"
+        }
+      ],
+      "next": {
+        "selector": "#btnNextStep4",
+        "liveSelector": "TODO_SELECTOR",
+        "autoClick": false
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "type": "captcha",
+      "detect": {
+        "selectors": ["#step-documents.active #captchaSection", "#step-documents.active #captchaImage"],
+        "liveSelector": "TODO_SELECTOR"
+      }
+    },
+    {
+      "type": "review_submit",
+      "detect": {
+        "selector": "#step-review.active #btnFinalSubmit",
+        "liveSelector": "TODO_SELECTOR"
+      }
+    }
+  ],
+  "success": {
+    "detectSelector": "#step-confirmation.active #trackingNumber",
+    "liveDetectSelector": "TODO_SELECTOR",
+    "trackingRegex": "BDRIS-\\d{4}-\\d{6}"
+  }
+}

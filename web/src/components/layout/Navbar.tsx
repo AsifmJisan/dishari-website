@@ -16,9 +16,10 @@ import {
   Info,
   HelpCircle,
   LayoutDashboard,
-  ShieldCheck,
+  User,
   LogOut,
-  Sparkles,
+  Compass,
+  ChevronDown,
 } from 'lucide-react'
 import NotificationDropdown from '@/components/layout/NotificationDropdown'
 import { WIN10_INDICATOR_SPRING, WIN10_EASE_ENTRANCE, WIN10_EASE_EXIT } from '@/lib/motion'
@@ -26,6 +27,7 @@ import { WIN10_INDICATOR_SPRING, WIN10_EASE_ENTRANCE, WIN10_EASE_EXIT } from '@/
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [user, setUser] = useState<{ full_name?: string; citizen_id?: string } | null>(null)
   const { lang, setLang } = useLanguage()
   const pathname = usePathname()
@@ -52,9 +54,10 @@ export default function Navbar() {
     }
   }, [pathname])
 
-  // Close mobile drawer on route change
+  // Close mobile drawer & account menu on route change
   useEffect(() => {
     setMobileMenuOpen(false)
+    setAccountMenuOpen(false)
   }, [pathname])
 
   const handleLogout = () => {
@@ -78,12 +81,9 @@ export default function Navbar() {
 
   return (
     <>
-      {/* ── Windows 10 Top National Green Accent Strip ─────────────────────── */}
-      <div className="h-1 bg-[#006A4E] w-full sticky top-0 z-50" />
-
       <header
         className={cn(
-          'sticky top-1 z-40 h-16 sm:h-17 transition-all duration-200 bg-white border-b border-neutral-200',
+          'sticky top-0 z-40 h-14 transition-all duration-200 bg-white border-b border-neutral-200',
           scrolled ? 'shadow-xs' : ''
         )}
       >
@@ -93,21 +93,22 @@ export default function Navbar() {
             <DishariLogo
               theme="light"
               lang={lang}
-              className="h-9 sm:h-11 w-auto transition-transform group-hover:scale-[1.02]"
+              className="h-9 w-auto transition-transform group-hover:scale-[1.02]"
             />
           </Link>
 
-          {/* Center nav links — Flat Windows 10 style with smooth sliding indicator */}
-          <div className="hidden lg:flex items-center gap-7">
+          {/* Center nav links — Flat Windows 10 style with consistent icons & sliding indicator */}
+          <div className="hidden lg:flex items-center gap-6">
             <Link
               href="/"
               className={cn(
-                'relative font-bold text-sm tracking-wide transition-colors py-2 flex items-center win-press',
+                'relative font-bold text-sm tracking-wide transition-colors py-2 flex items-center gap-1.5 win-press',
                 isHomeActive
                   ? 'text-[#006A4E]'
                   : 'text-neutral-700 hover:text-[#006A4E]'
               )}
             >
+              <Home className="w-4 h-4" />
               <span>{lang === 'bn' ? 'হোম' : 'Home'}</span>
               {isHomeActive && (
                 <motion.div
@@ -121,12 +122,13 @@ export default function Navbar() {
             <Link
               href="/services"
               className={cn(
-                'relative font-bold text-sm tracking-wide transition-colors py-2 flex items-center win-press',
+                'relative font-bold text-sm tracking-wide transition-colors py-2 flex items-center gap-1.5 win-press',
                 isServicesActive
                   ? 'text-[#006A4E]'
                   : 'text-neutral-700 hover:text-[#006A4E]'
               )}
             >
+              <FileText className="w-4 h-4" />
               <span>{t('nav', 'services', lang)}</span>
               {isServicesActive && (
                 <motion.div
@@ -146,7 +148,7 @@ export default function Navbar() {
                   : 'text-neutral-700 hover:text-[#006A4E]'
               )}
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#006A4E]" />
+              <Compass className="w-4 h-4" />
               <span>{lang === 'bn' ? 'সরকারি সুযোগ' : 'Opportunities'}</span>
               {isOpportunitiesActive && (
                 <motion.div
@@ -160,12 +162,13 @@ export default function Navbar() {
             <Link
               href="/how-it-works"
               className={cn(
-                'relative font-bold text-sm tracking-wide transition-colors py-2 flex items-center win-press',
+                'relative font-bold text-sm tracking-wide transition-colors py-2 flex items-center gap-1.5 win-press',
                 isHowItWorksActive
                   ? 'text-[#006A4E]'
                   : 'text-neutral-700 hover:text-[#006A4E]'
               )}
             >
+              <HelpCircle className="w-4 h-4" />
               <span>{t('nav', 'howItWorks', lang)}</span>
               {isHowItWorksActive && (
                 <motion.div
@@ -179,12 +182,13 @@ export default function Navbar() {
             <Link
               href="/about"
               className={cn(
-                'relative font-bold text-sm tracking-wide transition-colors py-2 flex items-center win-press',
+                'relative font-bold text-sm tracking-wide transition-colors py-2 flex items-center gap-1.5 win-press',
                 isAboutActive
                   ? 'text-[#006A4E]'
                   : 'text-neutral-700 hover:text-[#006A4E]'
               )}
             >
+              <Info className="w-4 h-4" />
               <span>{t('nav', 'about', lang)}</span>
               {isAboutActive && (
                 <motion.div
@@ -262,14 +266,43 @@ export default function Navbar() {
 
             {/* Desktop Auth Controls */}
             {user ? (
-              <div className="hidden sm:flex items-center gap-2">
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-2 border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-3.5 h-9 text-xs font-semibold rounded-none transition-colors win-press"
+              <div className="hidden sm:flex items-center gap-2 relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((o) => !o)}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex items-center gap-2 border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-3.5 h-9 text-xs font-semibold rounded-none transition-colors cursor-pointer win-press"
                 >
-                  <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                  <User className="w-4 h-4" />
                   <span className="max-w-[120px] truncate">{user.full_name || 'নাগরিক'}</span>
-                </Link>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+                {accountMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-1 w-48 bg-white border border-neutral-300 shadow-sm z-50"
+                  >
+                    <Link
+                      href="/dashboard"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 border-b border-neutral-100"
+                    >
+                      <LayoutDashboard className="w-3.5 h-3.5 text-[#006A4E]" />
+                      <span>{lang === 'bn' ? 'আমার ড্যাশবোর্ড' : 'My Dashboard'}</span>
+                    </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer text-left"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>{lang === 'bn' ? 'লগআউট' : 'Sign out'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="hidden sm:flex items-center gap-2">
@@ -347,7 +380,7 @@ export default function Navbar() {
               {user ? (
                 <div className="m-4 p-4 border border-[#006A4E] bg-white border-l-4 border-l-[#006A4E] text-neutral-900 shadow-xs win-press">
                   <div className="flex items-center gap-1.5 text-xs font-mono text-[#006A4E] font-bold uppercase mb-1">
-                    <ShieldCheck className="w-4 h-4" />
+                    <User className="w-4 h-4" />
                     <span>{lang === 'bn' ? 'স্বাগতম নাগরিক' : 'Welcome Citizen'}</span>
                   </div>
                   <h4 className="font-bold text-base text-neutral-950 truncate">{user.full_name}</h4>
@@ -396,7 +429,7 @@ export default function Navbar() {
                   )}
                 >
                   <div className="w-8 h-8 border border-neutral-200 bg-neutral-50 flex items-center justify-center shrink-0 rounded-none">
-                    <Sparkles className="w-4 h-4 text-emerald-700" />
+                    <Compass className="w-4 h-4 text-[#006A4E]" />
                   </div>
                   <span>{lang === 'bn' ? 'সরকারি সুযোগ ও সহায়তা' : 'Government Opportunities'}</span>
                 </Link>

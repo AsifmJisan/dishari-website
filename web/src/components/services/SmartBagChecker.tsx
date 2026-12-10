@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useLanguage } from '@/lib/language-context'
 import type { Service, RequiredDoc, CopyType } from '@/types'
-import { cn } from '@/lib/utils'
+import { cn, formatNumber } from '@/lib/utils'
 
 interface SmartBagCheckerProps {
   service: Service
@@ -127,53 +127,39 @@ export function SmartBagChecker({
   return (
     <div
       className={cn(
-        'border-2 border-[#006A4E] bg-white rounded-none shadow-xs overflow-hidden',
+        'border border-neutral-200 bg-white rounded-none overflow-hidden',
         className
       )}
     >
-      {/* Top Banner (Bangladesh Flag Green with Red Accent) */}
-      <div className="bg-[#004D38] text-white p-5 border-b-2 border-[#006A4E] relative">
+      {/* Top Light Windows 10 Panel */}
+      <div className="bg-white text-neutral-900 p-5 border-b border-neutral-200">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#006A4E] border border-emerald-400 flex items-center justify-center rounded-none font-bold shrink-0">
-              <Briefcase className="w-5 h-5 text-emerald-200" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 bg-[#C8102E] text-white">
-                  {isBn ? 'প্রস্তুতি মিটার' : 'PRE-FLIGHT BAG CHECK'}
-                </span>
-                <span className="text-xs text-emerald-200 font-mono">
-                  {isBn ? 'কম্পিউটার দোকানে যাওয়ার আগে' : 'Before visiting service desk'}
-                </span>
-              </div>
-              <h3 className="text-lg sm:text-xl font-bold tracking-tight text-white mt-1">
-                {isBn ? '“আমার ব্যাগে সব কাগজ আছে তো?”' : '"Do I have all documents in my bag?"'}
-              </h3>
-            </div>
+          <div>
+            <span className="text-xs font-semibold text-[#006A4E] block">
+              {isBn ? 'প্রস্তুতি মিটার' : 'Document Readiness'}
+            </span>
+            <h3 className="text-lg sm:text-xl font-bold tracking-tight text-neutral-900 mt-0.5">
+              {isBn ? '“আমার ব্যাগে সব কাগজ আছে তো?”' : '"Do I have all documents in my bag?"'}
+            </h3>
           </div>
 
-          {/* Readiness gauge pill */}
-          <div className="bg-white/10 border border-emerald-300/40 px-4 py-2 text-right">
-            <div className="text-[11px] text-emerald-200 font-mono uppercase font-semibold">
-              {isBn ? 'প্রস্তুতি অগ্রগতি' : 'Readiness Score'}
+          <div className="border border-neutral-200 bg-neutral-50 px-4 py-2 text-right">
+            <div className="text-xs text-neutral-600 font-semibold">
+              {isBn ? 'প্রস্তুতি অগ্রগতি' : 'Readiness'}
             </div>
-            <div className="text-2xl font-black text-white font-mono flex items-center justify-end gap-1.5">
-              <span>{percentReady}%</span>
-              <span className="text-xs font-normal text-emerald-200">
-                ({checkedCount}/{totalDocs})
+            <div className="text-xl font-bold text-[#006A4E] font-mono flex items-center justify-end gap-1.5">
+              <span>{formatNumber(percentReady, lang)}%</span>
+              <span className="text-xs font-normal text-neutral-600">
+                ({formatNumber(checkedCount, lang)}/{formatNumber(totalDocs, lang)})
               </span>
             </div>
           </div>
         </div>
 
-        {/* Live Progress Bar */}
-        <div className="w-full bg-black/30 h-2 mt-4 overflow-hidden rounded-none">
+        {/* 4px Progress Bar */}
+        <div className="w-full bg-neutral-200 h-1 mt-4 overflow-hidden rounded-none">
           <div
-            className={cn(
-              'h-full transition-all duration-300',
-              percentReady === 100 ? 'bg-emerald-400' : percentReady >= 50 ? 'bg-amber-400' : 'bg-rose-500'
-            )}
+            className="h-full bg-[#006A4E] transition-all duration-300"
             style={{ width: `${percentReady}%` }}
           />
         </div>
@@ -199,11 +185,11 @@ export function SmartBagChecker({
           <span>
             {percentReady === 100
               ? isBn
-                ? '✅ দারুণ! সব প্রয়োজনীয় কাগজপত্র আপনার ব্যাগে প্রস্তুত। আপনি এখন সেবা কেন্দ্রে যেতে পারেন।'
-                : '✅ Excellent! All required documents are packed and ready.'
+                ? 'সব প্রয়োজনীয় কাগজপত্র আপনার ব্যাগে প্রস্তুত।'
+                : 'All required documents are packed and ready.'
               : isBn
-              ? `⚠️ এখনো ${totalDocs - checkedCount}টি জরুরি নথি প্রস্তুত করা বাকি রয়েছে। তালিকা মিলিয়ে ব্যাগে রাখুন।`
-              : `⚠️ Still missing ${totalDocs - checkedCount} required document(s). Pack them before leaving.`}
+              ? `এখনো ${formatNumber(totalDocs - checkedCount, lang)}টি জরুরি নথি প্রস্তুত করা বাকি রয়েছে।`
+              : `Still missing ${formatNumber(totalDocs - checkedCount, lang)} required document(s).`}
           </span>
         </div>
 
@@ -256,13 +242,8 @@ export function SmartBagChecker({
                     {isBn ? doc.name_bn : doc.name_en}
                   </span>
 
-                  {/* Copy Type Tag */}
-                  <span
-                    className={cn(
-                      'font-mono text-[10px] font-bold px-2 py-0.5 border uppercase',
-                      copyMeta.badgeClass
-                    )}
-                  >
+                  {/* Copy Type Tag — single neutral outlined chip style */}
+                  <span className="font-mono text-[11px] font-semibold px-2 py-0.5 border border-neutral-300 bg-neutral-50 text-neutral-700">
                     {isBn ? copyMeta.bn : copyMeta.en}
                   </span>
                 </div>

@@ -36,6 +36,7 @@ import DeadlinesView from '@/components/dashboard/DeadlinesView'
 import ProfileSettings from '@/components/dashboard/ProfileSettings'
 import OpportunityFinder from '@/components/shared/OpportunityFinder'
 import { WIN10_INDICATOR_SPRING, win10TabMotion } from '@/lib/motion'
+import { isDeadlineExpired } from '@/lib/deadlines'
 
 type DashboardTab = 'home' | 'locker' | 'applications' | 'deadlines' | 'opportunities' | 'settings'
 
@@ -294,22 +295,14 @@ function DashboardInner() {
 
   return (
     <div className="min-h-screen bg-[#F5F6F8] text-neutral-900 font-sans pb-24 lg:pb-12">
-      {/* ─── Top Docket Header (Google Drive / Windows 10 Clean Workspace) ──── */}
-      <section className="border-b border-neutral-200 bg-white py-3.5 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-[1720px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* ─── Top Docket Header ──── */}
+      <section className="border-b border-neutral-200 bg-white py-3.5 px-4">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div>
-              <div className="font-mono text-[10px] font-bold text-[#006A4E] uppercase tracking-wider">
-                {lang === 'bn' ? 'গণপ্রজাতন্ত্রী বাংলাদেশ — নাগরিক ডিজিটাল ওয়ার্কস্পেস' : "PEOPLE'S REPUBLIC OF BANGLADESH — CITIZEN WORKSPACE"}
-              </div>
-              <h1 className="text-lg sm:text-xl font-bold text-neutral-900 mt-0.5">
+              <h1 className="text-lg sm:text-xl font-bold text-neutral-900">
                 {lang === 'bn' ? 'আমার ড্যাশবোর্ড ও ক্লাউড লকার' : 'Citizen Dashboard & Cloud Vault'}
               </h1>
-            </div>
-            <div className="hidden sm:block border-l border-neutral-200 h-7 mx-1" />
-            <div className="hidden md:flex items-center gap-1.5 text-xs text-neutral-600 font-mono">
-              <ShieldCheck className="w-4 h-4 text-[#006A4E]" />
-              <span>{lang === 'bn' ? 'সক্রিয় ডিজিটাল সিটিজেন সেশন' : 'Active Citizen Session'}</span>
             </div>
           </div>
 
@@ -322,8 +315,8 @@ function DashboardInner() {
         </div>
       </section>
 
-      {/* ─── Main Workstation Layout (Spacious Full-Width 2-Rail Canvas) ──── */}
-      <div className="max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8 py-5">
+      {/* ─── Main Workstation Layout ──── */}
+      <div className="max-w-6xl mx-auto px-4 py-5">
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           {/* Desktop Left Sidebar (Google Drive Navigation Rail) */}
           <aside className="hidden lg:block w-64 xl:w-72 shrink-0 space-y-3.5">
@@ -409,11 +402,7 @@ function DashboardInner() {
                     style={{ width: `${storagePercent}%` }}
                   />
                 </div>
-                <div className="text-[10px] font-mono text-neutral-500 flex items-center justify-between pt-0.5">
-                  <span className="flex items-center gap-1 text-[#006A4E]">
-                    <ShieldCheck className="w-3 h-3" />
-                    <span>256-Bit AES</span>
-                  </span>
+                <div className="text-[10px] font-mono text-neutral-500 flex items-center justify-end pt-0.5">
                   <span>100 MB Free</span>
                 </div>
               </div>
@@ -491,7 +480,7 @@ function DashboardInner() {
                 {activeTab === 'home' && (
                   <div className="space-y-5">
                     {/* Civic Greeting Banner — Windows 10 Flat Card */}
-                    <div className="border border-neutral-200 bg-white p-6 sm:p-7 rounded-none shadow-xs border-l-4 border-l-[#006A4E]">
+                    <div className="border border-neutral-200 bg-white p-6 sm:p-7 rounded-none">
                       <span className="font-mono text-xs text-[#006A4E] font-bold uppercase tracking-wider block mb-1">
                         {t('dashboard', 'badge', lang)}
                       </span>
@@ -506,25 +495,23 @@ function DashboardInner() {
                     {/* 2 Big Action Cards (Document Locker + Active Applications) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       {/* Document Locker Quick Card */}
-                      <div className="win-tile p-5 rounded-none shadow-xs flex flex-col justify-between">
+                      <div className="border border-neutral-200 bg-white p-5 rounded-none flex flex-col justify-between">
                         <div>
                           <div className="flex items-center justify-between pb-3 mb-3 border-b border-neutral-100">
                             <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 border border-neutral-200 bg-emerald-50 flex items-center justify-center rounded-none">
-                                <FolderLock className="w-4 h-4 text-[#006A4E]" />
-                              </div>
+                              <FolderLock className="w-4 h-4 text-[#006A4E]" />
                               <h3 className="font-bold text-sm sm:text-base text-neutral-900">
                                 {lang === 'bn' ? 'আমার নথিপত্র' : 'My Documents'}
                               </h3>
                             </div>
-                            <span className="font-mono text-xs font-semibold text-[#006A4E] bg-emerald-50 px-2 py-0.5 border border-emerald-200 rounded-none">
+                            <span className="font-mono text-xs font-semibold text-neutral-700 bg-neutral-100 px-2 py-0.5 border border-neutral-200 rounded-none">
                               {documents.length} {lang === 'bn' ? 'টি ফাইল' : 'files'}
                             </span>
                           </div>
                           <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
                             {lang === 'bn'
                               ? 'পাসপোর্ট, এনআইডি ও জন্ম সনদ আপনার সুরক্ষিত ডিজিটাল লকারে সংরক্ষণ করে রাখুন।'
-                              : 'Store your National ID, Birth Certificate, and Passport photos in your encrypted locker.'}
+                              : 'Store your National ID, Birth Certificate, and Passport photos in your digital locker.'}
                           </p>
                         </div>
 
@@ -538,18 +525,16 @@ function DashboardInner() {
                       </div>
 
                       {/* Applications Quick Card */}
-                      <div className="win-tile p-5 rounded-none shadow-xs flex flex-col justify-between">
+                      <div className="border border-neutral-200 bg-white p-5 rounded-none flex flex-col justify-between">
                         <div>
                           <div className="flex items-center justify-between pb-3 mb-3 border-b border-neutral-100">
                             <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 border border-neutral-200 bg-purple-50 flex items-center justify-center rounded-none">
-                                <ClipboardList className="w-4 h-4 text-purple-700" />
-                              </div>
+                              <ClipboardList className="w-4 h-4 text-[#006A4E]" />
                               <h3 className="font-bold text-sm sm:text-base text-neutral-900">
                                 {lang === 'bn' ? 'চলমান আবেদনসমূহ' : 'Active Applications'}
                               </h3>
                             </div>
-                            <span className="font-mono text-xs font-semibold text-neutral-600 bg-neutral-100 px-2 py-0.5 border border-neutral-200 rounded-none">
+                            <span className="font-mono text-xs font-semibold text-neutral-700 bg-neutral-100 px-2 py-0.5 border border-neutral-200 rounded-none">
                               {applications.length} {lang === 'bn' ? 'টি আবেদন' : 'dockets'}
                             </span>
                           </div>
@@ -562,7 +547,7 @@ function DashboardInner() {
 
                         <button
                           onClick={() => setActiveTab('applications')}
-                          className="mt-5 w-full min-h-[42px] border border-neutral-800 bg-neutral-900 hover:bg-[#006A4E] text-white font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 rounded-none transition-colors cursor-pointer win-press"
+                          className="mt-5 w-full min-h-[42px] border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-900 font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 rounded-none transition-colors cursor-pointer win-press"
                         >
                           <ClipboardList className="w-4 h-4" />
                           <span>{lang === 'bn' ? 'আবেদন তালিকা দেখুন' : 'View Applications'}</span>
@@ -571,14 +556,21 @@ function DashboardInner() {
                     </div>
 
                     {/* Deadlines Alert Strip */}
-                    <div className="border border-amber-300 bg-amber-50/60 p-5 rounded-none shadow-xs border-l-4 border-l-amber-500 win-press">
+                    <div className="border border-amber-300 bg-amber-50/60 p-5 rounded-none win-press">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-start gap-3">
                           <BellRing className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                           <div>
-                            <h4 className="font-bold text-sm sm:text-base text-neutral-900">
-                              {lang === 'bn' ? 'আসন্ন আয়কর ও সরকারি সময়সীমা' : 'Upcoming Tax & Government Deadlines'}
-                            </h4>
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-bold text-sm sm:text-base text-neutral-900">
+                                {lang === 'bn' ? 'আসন্ন আয়কর ও সরকারি সময়সীমা' : 'Upcoming Tax & Government Deadlines'}
+                              </h4>
+                              {isDeadlineExpired('2026-11-30') && (
+                                <span className="text-[11px] font-bold px-2 py-0.5 border border-neutral-300 bg-white text-neutral-700">
+                                  {lang === 'bn' ? 'মেয়াদ শেষ' : 'Expired'}
+                                </span>
+                              )}
+                            </div>
                             <p className="text-xs text-neutral-600 mt-0.5">
                               {lang === 'bn'
                                 ? 'ব্যক্তিশ্রেণীর আয়কর রিটার্ন জমা দেওয়ার জাতীয় সময়সীমা: ৩০ নভেম্বর ২০২৬।'

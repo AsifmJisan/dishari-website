@@ -16,7 +16,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { useLanguage } from '@/lib/language-context'
-import { cn } from '@/lib/utils'
+import { cn, formatNumber } from '@/lib/utils'
 
 interface RegionConfig {
   key: string
@@ -158,6 +158,7 @@ export function WeatherAdvisory() {
   const [mounted, setMounted] = useState(false)
   const [selectedRegion, setSelectedRegion] = useState<string>('netrokona')
   const [loading, setLoading] = useState(true)
+  const [isLiveData, setIsLiveData] = useState(false)
   const [weather, setWeather] = useState<LiveWeatherState>({
     temp: 26,
     humidity: 68,
@@ -220,7 +221,9 @@ export function WeatherAdvisory() {
         lastUpdated: nowStr,
         source: 'Open-Meteo Live API',
       })
+      setIsLiveData(true)
     } catch {
+      setIsLiveData(false)
       // Sensible fallback in case of offline/network failure
       setWeather((prev) => ({
         ...prev,
@@ -292,10 +295,12 @@ export function WeatherAdvisory() {
                 <h2 className="text-lg sm:text-xl font-bold text-neutral-900 tracking-tight">
                   {isBn ? 'আবহাওয়া ও গ্রামীণ কৃষি নাগরিক বার্তা' : 'Weather & Rural Civic Advisory'}
                 </h2>
-                <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-emerald-100 text-[#006A4E] border border-emerald-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#006A4E] animate-pulse" />
-                  {isBn ? 'লাইভ ডাটা' : 'LIVE'}
-                </span>
+                {isLiveData && (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-emerald-100 text-[#006A4E] border border-emerald-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#006A4E] animate-pulse motion-reduce:animate-none" />
+                    {isBn ? 'লাইভ ডাটা' : 'LIVE'}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-neutral-500 mt-0.5 flex flex-wrap items-center gap-1.5">
                 <span>
@@ -381,7 +386,7 @@ export function WeatherAdvisory() {
                 </div>
                 <div>
                   <div className="text-3xl font-extrabold text-neutral-900 tracking-tight font-mono">
-                    {weather.temp}°C
+                    {formatNumber(weather.temp, lang)}°C
                   </div>
                   <div className="text-xs font-semibold text-neutral-600 mt-0.5">
                     {isBn ? weather.conditionBn : weather.conditionEn}
@@ -397,21 +402,21 @@ export function WeatherAdvisory() {
                   <CloudRain className="w-3 h-3 text-blue-600" />
                   {isBn ? 'বৃষ্টি' : 'Rain'}
                 </div>
-                <div className="text-xs font-bold text-neutral-800">{weather.rainProb}%</div>
+                <div className="text-xs font-bold text-neutral-800">{formatNumber(weather.rainProb, lang)}%</div>
               </div>
               <div className="bg-white border border-neutral-200 p-2">
                 <div className="text-[10px] text-neutral-500 flex items-center justify-center gap-1 mb-0.5">
                   <Droplets className="w-3 h-3 text-teal-600" />
                   {isBn ? 'আর্দ্রতা' : 'Humid'}
                 </div>
-                <div className="text-xs font-bold text-neutral-800">{weather.humidity}%</div>
+                <div className="text-xs font-bold text-neutral-800">{formatNumber(weather.humidity, lang)}%</div>
               </div>
               <div className="bg-white border border-neutral-200 p-2">
                 <div className="text-[10px] text-neutral-500 flex items-center justify-center gap-1 mb-0.5">
                   <Wind className="w-3 h-3 text-neutral-600" />
                   {isBn ? 'বাতাস' : 'Wind'}
                 </div>
-                <div className="text-xs font-bold text-neutral-800">{weather.windKm} km/h</div>
+                <div className="text-xs font-bold text-neutral-800">{formatNumber(weather.windKm, lang)} km/h</div>
               </div>
             </div>
           </div>
@@ -446,7 +451,7 @@ export function WeatherAdvisory() {
                   <span className="font-mono text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 bg-white/90 border border-neutral-300">
                     {advisoryType === 'alert'
                       ? (isBn ? 'জরুরি পূর্বাভাস' : 'URGENT ALERT')
-                      : (isBn ? 'অফিসিয়াল বার্তা' : 'OFFICIAL NOTICE')}
+                      : (isBn ? 'আবহাওয়া বার্তা' : 'WEATHER SUMMARY')}
                   </span>
                   <h4 className="font-bold text-sm sm:text-base leading-snug">
                     {isBn ? advisoryTitleBn : advisoryTitleEn}
@@ -469,7 +474,7 @@ export function WeatherAdvisory() {
                     {isBn ? '🌾 কৃষি ও ফসল সুরক্ষা পরামর্শ' : '🌾 Crop & Farming Guidance'}
                   </span>
                   <span className="text-[11px] text-neutral-500 font-mono">
-                    {isBn ? 'উৎস: কৃষি সম্প্রসারণ অধিদপ্তর ও লাইভ সেন্সর' : 'Ref: Dept of Agricultural Extension & Sensors'}
+                    {isBn ? 'স্বয়ংক্রিয় পরামর্শ: Open-Meteo ডাটা থেকে তৈরি' : 'Auto-generated from Open-Meteo data'}
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-neutral-700 mt-1 leading-relaxed font-medium">
