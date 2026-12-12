@@ -8,12 +8,22 @@ export interface ChatSessionData {
   lang: 'bn' | 'en'
 }
 
+export interface ChatAction {
+  type: 'start_autofill' | 'start_result_lookup' | 'open_locker'
+  label: string
+  args?: {
+    serviceSlug?: string
+  }
+}
+
 export interface StoredMessage {
   id: string
   sender: 'ai' | 'user'
   text: string
   time: string
   navCard?: { url: string; titleBn: string; titleEn: string; breadcrumbBn: string; breadcrumbEn: string }
+  actions?: ChatAction[]
+  fallbackNote?: string
   resultCard?: ResultCardPayload
   fieldForm?: FieldFormPayload
   captchaCard?: CaptchaCardPayload

@@ -9,6 +9,9 @@ import { parseAdmitCardFields, initResultSession, fetchResultWithCaptcha, parseR
 import { getDocsConfig, setDocsConfig, isDocsAccessible } from './docsConfig.js'
 import { buildFillPlan } from './fillPlanBuilder.js'
 import { signScopedToken, verifyScopedToken } from './fillTokens.js'
+import { handleJonobondhuChat, MAX_USER_MESSAGE_CHARS } from './chat/handler.js'
+import { checkChatRateLimit } from './chat/rateLimit.js'
+import { streamChatResultAsSse } from './chat/stream.js'
 
 dotenv.config()
 
@@ -749,120 +752,84 @@ app.post('/api/result/parse-sheet', (req, res) => {
 // ─── JONOBONDHU REAL AI CHAT ENDPOINT ───────────────────────────────────────
 app.post('/api/chat/jonobondhu', async (req, res) => {
   try {
-    const { message, lang } = req.body
-    if (!message || typeof message !== 'string') {
+    const { message, lang, history, path: currentPath } = req.body ?? {}
+    if (!message || typeof message !== 'string' || !message.trim()) {
       return res.status(400).json({ error: 'message string is required' })
     }
-
-    const isBn = lang === 'bn' || !/[a-zA-Z]{4,}/.test(message)
-    const prompt = message.trim()
-
-    // 1. Check if Gemini API key is configured in env
-    const geminiKey = process.env.GEMINI_API_KEY
-    if (geminiKey) {
-      try {
-        const systemPrompt = `You are Jonobondhu (জনবন্ধু), an empathetic, expert civic AI assistant for "Dishari (দিশারী) - Bangladesh Citizen Service Platform".
-Your role is to guide Bangladeshi citizens through government services (NID corrections, e-Passport applications, Birth registration/BDRIS, HSC/SSC exam results, Driving licenses, Trade licenses, Citizen Locker, and civic deadlines).
-Tone: Warm, highly knowledgeable, polite, respectful, and reassuring.
-Language: Answer in ${isBn ? 'fluent, natural Bengali (বাংলা)' : 'clear, concise English'}.
-Rules:
-- Provide clear, actionable bullet points.
-- If asked about HSC or exam results, explain that Dishari has an automatic admit card scanner where they can upload their admit card image to auto-detect Roll and Reg numbers and fetch results.
-- Mention official portals: educationboardresults.gov.bd, services.nidw.gov.bd, epassport.gov.bd, bdris.gov.bd.
-- Dishari's Citizen Locker safely stores digital certificates.`
-
-        const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              { role: 'user', parts: [{ text: `${systemPrompt}\n\nCitizen message: ${prompt}` }] }
-            ]
-          })
-        })
-
-        if (gRes.ok) {
-          const gData = await gRes.json() as any
-          const reply = gData.candidates?.[0]?.content?.parts?.[0]?.text
-          if (reply) {
-            return res.json({ reply: reply.trim() })
-          }
-        }
-      } catch (gErr) {
-        console.warn('Gemini chat error, falling back to smart local intelligence:', gErr)
-      }
+    const trimmedMessage = message.trim()
+    if (trimmedMessage.length > MAX_USER_MESSAGE_CHARS) {
+      return res.status(400).json({ error: `message must be at most ${MAX_USER_MESSAGE_CHARS} characters` })
     }
 
-    // 2. Intelligent Grounded Conversational Response Engine
-    const lower = prompt.toLowerCase()
-    let reply = ''
-    let navCard: any = null
-
-    if (/hsc|ssc|result|admit|রেজাল্ট|ফলাফল|এডমিট|রোল|মার্কশিট/i.test(lower)) {
-      reply = isBn
-        ? 'আমি আপনার পরীক্ষার ফলাফল সংগ্রহে সম্পূর্ণ সহায়তা করতে পারি। আপনি চ্যাটের নিচ থেকে 📎 বোতাম চেপে আপনার এইচএসসি/এসএসসি অ্যাডমিট কার্ডের ছবি আপলোড করুন—দিশারীর অপটিক্যাল ক্যারেক্টার রিকগনিশন (OCR) স্বয়ংক্রিয়ভাবে রোল, রেজিস্ট্রেশন নম্বর এবং শিক্ষাবোর্ড শনাক্ত করে ফলাফল নিয়ে আসবে।'
-        : 'I can help you fetch your examination results seamlessly! Simply click the 📎 attach button below and upload your HSC/SSC admit card. Dishari AI will extract your Roll, Registration, and Board to retrieve your marksheet.'
-      navCard = {
-        titleBn: 'এইচএসসি ফলাফল অনুসন্ধান ও লকার',
-        titleEn: 'HSC Results & Locker',
-        url: '/jonobondhu',
-        breadcrumbBn: 'শিক্ষা > ফলাফল',
-        breadcrumbEn: 'Education > Results'
-      }
-    } else if (/nid|এনআইডি|ভোটার|জাতীয় পরিচয়/i.test(lower)) {
-      reply = isBn
-        ? 'এনআইডি সংশোধন বা নতুন ভোটার নিবন্ধনের জন্য নির্বাচন কমিশনের পোর্টাল (services.nidw.gov.bd) প্রযোজ্য। দিশারীর মাধ্যমে আপনার অনলাইন আবেদন ডকেট তৈরি করতে পারেন এবং জন্মনিবন্ধন বা শিক্ষাগত সনদপত্র লকারে সংরক্ষণ করে দ্রুত আপলোড করতে পারেন।'
-        : 'For NID corrections or new voter registration, you can use the Election Commission portal (services.nidw.gov.bd). Dishari assists by assembling your document docket with 1-click filing.'
-      navCard = {
-        titleBn: 'স্মার্ট এনআইডি সেবা',
-        titleEn: 'Smart NID Services',
-        url: '/services/nid-correction',
-        breadcrumbBn: 'নাগরিক সেবা > এনআইডি',
-        breadcrumbEn: 'Civil Services > NID'
-      }
-    } else if (/passport|পাসপোর্ট|ই-পাসপোর্ট/i.test(lower)) {
-      reply = isBn
-        ? 'ই-পাসপোর্টের জন্য epassport.gov.bd-তে আবেদন করতে হয়। সাধারণ পাসপোর্ট (৪৮ পৃষ্ঠা, ৫ বছর) ফি ৪,০২৫ টাকা এবং জরুরি ফি ৬,৩২৫ টাকা। প্রয়োজনীয় ডকুমেন্টস: এনআইডি/জন্মনিবন্ধন, পূর্বের পাসপোর্ট (থাকলে) এবং পেশাগত প্রমাণপত্র।'
-        : 'For e-Passport, apply at epassport.gov.bd. Regular 48-page 5-year fee is BDT 4,025 and express is BDT 6,325. Requirements: NID/Birth certificate, old passport (if renewing), and occupation certificate.'
-      navCard = {
-        titleBn: 'ই-পাসপোর্ট ডকেট ও আবেদন সহায়িকা',
-        titleEn: 'e-Passport Docket & Guide',
-        url: '/services/e-passport',
-        breadcrumbBn: 'পাসপোর্ট ও ভিসা > ই-পাসপোর্ট',
-        breadcrumbEn: 'Passport & Visa > e-Passport'
-      }
-    } else if (/birth|জন্মনিবন্ধন|bdris|জন্ম সনদ/i.test(lower)) {
-      reply = isBn
-        ? 'জন্মনিবন্ধনের নতুন আবেদন বা ইংরেজি সংস্করণের জন্য BDRIS পোর্টালে (bdris.gov.bd) আবেদন করা যায়। হাসপাতালে জন্মের প্রত্যয়নপত্র, ইপিআই টিকা কার্ড ও পিতা-মাতার এনআইডি প্রয়োজন হয়।'
-        : 'For birth registration, visit bdris.gov.bd. You will need hospital birth certificate, immunization card, and parents\' NID copies.'
-      navCard = {
-        titleBn: 'জন্ম ও মৃত্যু নিবন্ধন সহায়িকা',
-        titleEn: 'Birth & Death Registration Guide',
-        url: '/services/birth-registration',
-        breadcrumbBn: 'নিবন্ধন > জন্মনিবন্ধন',
-        breadcrumbEn: 'Registration > Birth'
-      }
-    } else if (/locker|লকার|ডকুমেন্ট|সংরক্ষণ/i.test(lower)) {
-      reply = isBn
-        ? 'দিশারী সিটিজেন লকারে আপনার এনআইডি, জন্ম সনদ, টিন সার্টিফিকেট এবং শিক্ষাগত মার্কশিট সম্পূর্ণ এনক্রিপ্টেড অবস্থায় সুরক্ষিত থাকে। যে কোনো সরকারি ফরম পূরণের সময় আপনি ১-ক্লিকে এগুলো স্বয়ংক্রিয়ভাবে সংযুক্ত করতে পারেন।'
-        : 'Dishari Citizen Locker securely encrypts and stores your NID, Birth Certificate, TIN, and Marksheets. You can attach them to government application dockets with a single click.'
-      navCard = {
-        titleBn: 'নাগরিক ডকুমেন্ট লকার',
-        titleEn: 'Citizen Document Locker',
-        url: '/locker',
-        breadcrumbBn: 'ড্যাশবোর্ড > লকার',
-        breadcrumbEn: 'Dashboard > Locker'
-      }
-    } else {
-      reply = isBn
-        ? `আমি জনবন্ধু, আপনার নাগরিক ডিজিটাল বন্ধু। সরকারি সেবা, ফরম পূরণ, পাসপোর্ট, এনআইডি, জন্মনিবন্ধন কিংবা শিক্ষাবোর্ডের ফলাফল যাচাই—যেকোনো বিষয়ে আপনি আমাকে প্রশ্ন করতে পারেন বা আপনার ডকুমেন্ট আপলোড করতে পারেন।`
-        : `I am Jonobondhu, your civic digital assistant. Ask me anything about government services, e-Passports, NID, birth registration, exam result fetching, or upload your document to get started.`
+    const userId = resolveAuthenticatedUserId(req)
+    const rateKey = userId !== null ? `user:${userId}` : `ip:${req.ip || req.socket?.remoteAddress || 'unknown'}`
+    const rate = checkChatRateLimit(rateKey)
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: 'Too many requests. Please wait before sending another message.',
+        retryAfterSec: rate.retryAfterSec,
+      })
     }
 
-    return res.json({ reply, navCard })
+    const chatLang = lang === 'en' ? 'en' : lang === 'bn' ? 'bn' : !/[a-zA-Z]{4,}/.test(trimmedMessage) ? 'bn' : 'en'
+    const result = await handleJonobondhuChat({
+      message: trimmedMessage,
+      lang: chatLang,
+      history,
+      currentPath: typeof currentPath === 'string' ? currentPath.slice(0, 200) : undefined,
+      userId,
+    })
+
+    return res.json({
+      reply: result.reply,
+      ...(result.navCard ? { navCard: result.navCard } : {}),
+      ...(result.actions?.length ? { actions: result.actions } : {}),
+      source: result.source,
+    })
   } catch (chatErr: any) {
-    console.error('Error in /api/chat/jonobondhu:', chatErr)
-    res.status(500).json({ error: chatErr.message || 'Chat service error' })
+    console.error('Error in /api/chat/jonobondhu:', chatErr?.message || 'Chat service error')
+    res.status(500).json({ error: 'Chat service error' })
+  }
+})
+
+app.post('/api/chat/jonobondhu/stream', async (req, res) => {
+  try {
+    const { message, lang, history, path: currentPath } = req.body ?? {}
+    if (!message || typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({ error: 'message string is required' })
+    }
+    const trimmedMessage = message.trim()
+    if (trimmedMessage.length > MAX_USER_MESSAGE_CHARS) {
+      return res.status(400).json({ error: `message must be at most ${MAX_USER_MESSAGE_CHARS} characters` })
+    }
+
+    const userId = resolveAuthenticatedUserId(req)
+    const rateKey = userId !== null ? `user:${userId}` : `ip:${req.ip || req.socket?.remoteAddress || 'unknown'}`
+    const rate = checkChatRateLimit(rateKey)
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: 'Too many requests. Please wait before sending another message.',
+        retryAfterSec: rate.retryAfterSec,
+      })
+    }
+
+    const chatLang = lang === 'en' ? 'en' : lang === 'bn' ? 'bn' : !/[a-zA-Z]{4,}/.test(trimmedMessage) ? 'bn' : 'en'
+    const result = await handleJonobondhuChat({
+      message: trimmedMessage,
+      lang: chatLang,
+      history,
+      currentPath: typeof currentPath === 'string' ? currentPath.slice(0, 200) : undefined,
+      userId,
+    })
+
+    await streamChatResultAsSse(req, res, result)
+  } catch (chatErr: any) {
+    console.error('Error in /api/chat/jonobondhu/stream:', chatErr?.message || 'Chat stream error')
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Chat stream error' })
+    } else {
+      res.end()
+    }
   }
 })
 

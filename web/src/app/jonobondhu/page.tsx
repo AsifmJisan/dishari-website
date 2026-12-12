@@ -21,11 +21,12 @@ import {
 } from 'lucide-react'
 import { useLanguage } from '@/lib/language-context'
 import { WIN10_EASE_ENTRANCE } from '@/lib/motion'
-import { generateJonobondhuResponse, type NavCard } from '@/lib/civic-nlp'
+import { askJonobondhuStream } from '@/lib/chat-client'
 import { fetchFillSession } from '@/lib/api'
 import {
   loadChatSession,
   saveChatSession,
+  type ChatAction,
   type StoredMessage,
   type AdmitCardFields,
   type HscResultData,
@@ -58,6 +59,7 @@ export default function JonobondhuPage() {
   const [isListening, setIsListening] = useState(false)
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null)
   const [imageUploading, setImageUploading] = useState(false)
+  const [isTyping, setIsTyping] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const recognitionRef = useRef<any>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -127,7 +129,7 @@ export default function JonobondhuPage() {
   const now = () => new Date().toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' })
 
   // ─── SEND TEXT MESSAGE ───
-  const handleSendMessage = useCallback((textOverride?: string) => {
+  const handleSendMessage = useCallback(async (textOverride?: string) => {
     const text = (textOverride || input).trim()
     if (!text) return
     if (!textOverride) setInput('')
@@ -235,33 +237,72 @@ export default function JonobondhuPage() {
       return
     }
 
-    const nlpResult = generateJonobondhuResponse(text, isBn ? 'bn' : 'en')
+    setIsTyping(true)
+    const streamMsgId = `ai-${Date.now()}`
+    let streamBubbleAdded = false
+    const minDelay = new Promise((r) => setTimeout(r, 250))
 
-    setTimeout(() => {
-      const aiMsg: Message = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: nlpResult.reply,
-        time: now(),
-        navCard: nlpResult.navCard,
-      }
+    const [aiResult] = await Promise.all([
+      askJonobondhuStream({
+        text,
+        history: messages,
+        lang: isBn ? 'bn' : 'en',
+        path: '/jonobondhu',
+        onDelta: (partialText) => {
+          setIsTyping(false)
+          if (!streamBubbleAdded) {
+            streamBubbleAdded = true
+            setMessages((prev) => [
+              ...prev,
+              { id: streamMsgId, sender: 'ai', text: partialText, time: now() },
+            ])
+          } else {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === streamMsgId ? { ...m, text: partialText } : m))
+            )
+          }
+        },
+      }),
+      minDelay,
+    ])
+    setIsTyping(false)
 
-      if (nlpResult.autoNav && nlpResult.navCard) {
-        setMessages(prev => {
-          const updated = [...prev, aiMsg]
-          syncSession(updated)
-          return updated
-        })
-        setTimeout(() => router.push(nlpResult.navCard!.url), 950)
-      } else {
-        setMessages(prev => {
-          const updated = [...prev, aiMsg]
-          syncSession(updated)
-          return updated
-        })
+    const finalMsg: Message = {
+      id: streamMsgId,
+      sender: 'ai',
+      text: aiResult.reply,
+      time: now(),
+      navCard: aiResult.navCard,
+      actions: aiResult.actions,
+      fallbackNote: aiResult.fallbackNote,
+    }
+
+    setMessages((prev) => {
+      const updated = streamBubbleAdded
+        ? prev.map((m) => (m.id === streamMsgId ? finalMsg : m))
+        : [...prev, finalMsg]
+      syncSession(updated)
+      return updated
+    })
+
+    if (aiResult.autoNav && aiResult.navCard) {
+      setTimeout(() => router.push(aiResult.navCard!.url), 950)
+    }
+  }, [input, isBn, messages, router, syncSession]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleChatAction = useCallback(
+    (action: ChatAction) => {
+      if (action.type === 'start_autofill') {
+        const slug = action.args?.serviceSlug || 'birth-registration'
+        router.push(`/services/${slug}?autofill=1`)
+      } else if (action.type === 'start_result_lookup') {
+        fileInputRef.current?.click()
+      } else if (action.type === 'open_locker') {
+        router.push('/dashboard?tab=locker')
       }
-    }, 320)
-  }, [input, isBn, router, syncSession]) // eslint-disable-line react-hooks/exhaustive-deps
+    },
+    [router]
+  )
 
   // ─── IMAGE UPLOAD FLOW ───
   const handleImageUpload = useCallback(async (base64: string, fileName: string) => {
@@ -563,6 +604,28 @@ export default function JonobondhuPage() {
                   >
                     {msg.text}
 
+                    {msg.fallbackNote && (
+                      <div className="mt-2 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1 inline-block">
+                        {msg.fallbackNote}
+                      </div>
+                    )}
+
+                    {msg.actions && msg.actions.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-2 not-prose">
+                        {msg.actions.map((action, idx) => (
+                          <button
+                            key={`${action.type}-${idx}`}
+                            type="button"
+                            onClick={() => handleChatAction(action)}
+                            className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#006A4E] border border-[#006A4E] bg-[#F0FAF5] px-2.5 py-1.5 hover:bg-[#006A4E] hover:text-white transition-colors cursor-pointer win-press rounded-sm"
+                          >
+                            <span>{action.label}</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                     {/* Nav Card */}
                     {msg.navCard && (
                       <div className="mt-3 border-2 border-[#006A4E] bg-[#F0FAF5] rounded-xl overflow-hidden shadow-sm not-prose">
@@ -712,6 +775,18 @@ export default function JonobondhuPage() {
             </motion.div>
           )}
 
+          {isTyping && (
+            <div className="flex items-start gap-2.5 sm:gap-3">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border border-neutral-200 bg-white overflow-hidden">
+                <img src="/logo.svg" alt="Dishari" className="w-6 h-6 object-contain" />
+              </div>
+              <div className="px-4 py-3 rounded-2xl rounded-tl-xs bg-white border border-neutral-200/90 text-slate-600 text-[13px] flex items-center gap-2 shadow-xs">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006A4E]" />
+                <span>{isBn ? 'জনবন্ধু লিখছে...' : 'Jonobondhu is typing...'}</span>
+              </div>
+            </div>
+          )}
+
           <div ref={messagesEndRef} />
         </div>
       </div>
@@ -773,8 +848,13 @@ export default function JonobondhuPage() {
 
           <div className="flex items-center justify-between text-[11px] text-neutral-400 mt-2 px-1 font-mono">
             <span>{isBn ? '📎 প্রবেশপত্র স্ক্যান করতে ছবি আইকনে ক্লিক করুন' : 'Tap 📎 to scan admit card image'}</span>
-            <span>{isBn ? 'দিশারী জনবন্ধু সহায়ক ৩.০' : 'Dishari Jonobondhu v3.0'}</span>
+            <span>{isBn ? 'দিশারী জনবন্ধু সহায়ক' : 'Dishari Jonobondhu'}</span>
           </div>
+          <p className="text-[11px] text-neutral-500 mt-1 px-1 text-center">
+            {isBn
+              ? 'জনবন্ধু AI ভুল করতে পারে। ফি ও সময়সীমা সরকারি পোর্টালে যাচাই করুন।'
+              : 'Jonobondhu AI can make mistakes. Verify fees and deadlines on official portals.'}
+          </p>
         </div>
       </div>
     </div>

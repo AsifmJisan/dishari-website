@@ -27,14 +27,13 @@ import {
 } from 'lucide-react'
 import { useLanguage } from '@/lib/language-context'
 import { WIN10_EASE_ENTRANCE } from '@/lib/motion'
-import {
-  generateJonobondhuResponse,
-  type NavCard,
-} from '@/lib/civic-nlp'
+import { askJonobondhuStream } from '@/lib/chat-client'
+import { type NavCard } from '@/lib/civic-nlp'
 import { JonobondhuMascot } from './JonobondhuMascot'
 import {
   loadChatSession,
   saveChatSession,
+  type ChatAction,
   type StoredMessage,
   type AdmitCardFields,
   type HscResultData,
@@ -163,6 +162,7 @@ export function JonobondhuChat() {
   const [isListening, setIsListening] = useState(false)
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null)
   const [imageUploading, setImageUploading] = useState(false)
+  const [isTyping, setIsTyping] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const recognitionRef = useRef<any>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -612,83 +612,105 @@ export function JonobondhuChat() {
       setMessages((prev) => [...prev, userMsg])
       if (!textOverride) setInput('')
 
-      const nlpResult = generateJonobondhuResponse(text, isBn ? 'bn' : 'en')
+      setIsTyping(true)
+      const streamMsgId = `ai-${Date.now()}`
+      let streamBubbleAdded = false
+      const msgTime = new Date().toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+      const minDelay = new Promise((r) => setTimeout(r, 250))
 
-      if (nlpResult.autoNav && nlpResult.navCard) {
+      const [aiResult] = await Promise.all([
+        askJonobondhuStream({
+          text,
+          history: messages,
+          lang: isBn ? 'bn' : 'en',
+          path: pathname || '/',
+          onDelta: (partialText) => {
+            setIsTyping(false)
+            if (!streamBubbleAdded) {
+              streamBubbleAdded = true
+              setMessages((prev) => [
+                ...prev,
+                { id: streamMsgId, sender: 'ai', text: partialText, time: msgTime },
+              ])
+            } else {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === streamMsgId ? { ...m, text: partialText } : m))
+              )
+            }
+          },
+        }),
+        minDelay,
+      ])
+      setIsTyping(false)
+
+      if (aiResult.autoNav && aiResult.navCard) {
+        const aiMsg: Message = {
+          id: `ai-nav-${Date.now()}`,
+          sender: 'ai',
+          text: aiResult.reply,
+          time: msgTime,
+          navCard: aiResult.navCard,
+        }
+
+        setMessages((prev) => [...prev, aiMsg])
+
+        // Trigger Autonomous Navigation HUD
+        setNavTransition({
+          isActive: true,
+          targetUrl: aiResult.navCard.url,
+          titleBn: aiResult.navCard.titleBn,
+          titleEn: aiResult.navCard.titleEn,
+          breadcrumbBn: aiResult.navCard.breadcrumbBn,
+          breadcrumbEn: aiResult.navCard.breadcrumbEn,
+          phase: 'warping',
+        })
+
         setTimeout(() => {
-          const aiMsg: Message = {
-            id: `ai-nav-${Date.now()}`,
-            sender: 'ai',
-            text: nlpResult.reply,
-            time: new Date().toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-            navCard: nlpResult.navCard,
-          }
-
-          setMessages((prev) => [...prev, aiMsg])
-
-          // Trigger Autonomous Navigation HUD
-          setNavTransition({
-            isActive: true,
-            targetUrl: nlpResult.navCard!.url,
-            titleBn: nlpResult.navCard!.titleBn,
-            titleEn: nlpResult.navCard!.titleEn,
-            breadcrumbBn: nlpResult.navCard!.breadcrumbBn,
-            breadcrumbEn: nlpResult.navCard!.breadcrumbEn,
-            phase: 'warping',
-          })
+          router.push(aiResult.navCard!.url)
 
           setTimeout(() => {
-            router.push(nlpResult.navCard!.url)
+            setNavTransition((prev) => (prev ? { ...prev, phase: 'arrived' } : null))
 
             setTimeout(() => {
-              setNavTransition((prev) => (prev ? { ...prev, phase: 'arrived' } : null))
-
-              setTimeout(() => {
-                setNavTransition(null)
-              }, 1200)
-            }, 400)
-          }, 950)
-        }, 320)
+              setNavTransition(null)
+            }, 1200)
+          }, 400)
+        }, 950)
         return
       }
 
-      let aiReplyText = nlpResult.reply
-      let aiNavCard = nlpResult.navCard
-
-      try {
-        const apiRes = await fetch(`${API_BASE}/chat/jonobondhu`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, lang: isBn ? 'bn' : 'en' }),
-        })
-        if (apiRes.ok) {
-          const data = await apiRes.json()
-          if (data.reply) {
-            aiReplyText = data.reply
-            if (data.navCard) aiNavCard = data.navCard
-          }
-        }
-      } catch (err) {
-        // Fallback gracefully
-      }
-
-      const aiMsg: Message = {
-        id: `ai-${Date.now()}`,
+      const finalMsg: Message = {
+        id: streamMsgId,
         sender: 'ai',
-        text: aiReplyText,
-        time: new Date().toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-        navCard: aiNavCard,
+        text: aiResult.reply,
+        time: msgTime,
+        navCard: aiResult.navCard,
+        actions: aiResult.actions,
+        fallbackNote: aiResult.fallbackNote,
       }
 
-      setMessages((prev) => [...prev, aiMsg])
+      setMessages((prev) =>
+        streamBubbleAdded ? prev.map((m) => (m.id === streamMsgId ? finalMsg : m)) : [...prev, finalMsg]
+      )
     },
-    [input, isBn, router]
+    [input, isBn, messages, pathname, router]
+  )
+
+  const handleChatAction = useCallback(
+    (action: ChatAction) => {
+      if (action.type === 'start_autofill') {
+        const slug = action.args?.serviceSlug || 'birth-registration'
+        router.push(`/services/${slug}?autofill=1`)
+      } else if (action.type === 'start_result_lookup') {
+        fileInputRef.current?.click()
+      } else if (action.type === 'open_locker') {
+        router.push('/dashboard?tab=locker')
+      }
+    },
+    [router]
   )
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1612,6 +1634,26 @@ export function JonobondhuChat() {
                               }`}
                             >
                               {msg.text}
+                              {msg.fallbackNote && (
+                                <div className="mt-2 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1 inline-block">
+                                  {msg.fallbackNote}
+                                </div>
+                              )}
+                              {msg.actions && msg.actions.length > 0 && (
+                                <div className="mt-2.5 flex flex-wrap gap-2 not-prose">
+                                  {msg.actions.map((action, idx) => (
+                                    <button
+                                      key={`${action.type}-${idx}`}
+                                      type="button"
+                                      onClick={() => handleChatAction(action)}
+                                      className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#006A4E] border border-[#006A4E] bg-[#F0FAF5] px-2.5 py-1 hover:bg-[#006A4E] hover:text-white transition-colors cursor-pointer win-press rounded-sm"
+                                    >
+                                      <span>{action.label}</span>
+                                      <ArrowRight className="w-3 h-3" />
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
                               {msg.navCard && (
                                 <div className="mt-3 border-2 border-[#006A4E] bg-[#F0FAF5] rounded-xl overflow-hidden shadow-sm not-prose">
                                   <div className="flex items-center justify-between px-3 py-2 bg-[#006A4E] text-white">
@@ -1796,6 +1838,18 @@ export function JonobondhuChat() {
                       </motion.div>
                     )}
 
+                    {isTyping && (
+                      <div className="flex items-start gap-2.5">
+                        <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border border-neutral-200 bg-white overflow-hidden">
+                          <img src="/logo.svg" alt="Dishari" className="w-5 h-5 object-contain" />
+                        </div>
+                        <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-xs bg-white border border-neutral-200/90 text-slate-600 text-[12.5px] flex items-center gap-2 shadow-xs">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006A4E]" />
+                          <span>{isBn ? 'জনবন্ধু লিখছে...' : 'Jonobondhu is typing...'}</span>
+                        </div>
+                      </div>
+                    )}
+
                     <div ref={messagesEndRef} />
                   </div>
 
@@ -1871,10 +1925,15 @@ export function JonobondhuChat() {
                     <div className="flex items-center justify-between text-[11px] text-neutral-400 mt-2 px-1 font-mono">
                       <span className="flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                        {isBn ? 'জনবন্ধু ৩.০ (স্মার্ট চ্যাট)' : 'Jonobondhu v3.0'}
+                        {isBn ? 'জনবন্ধু AI সহায়ক' : 'Jonobondhu AI'}
                       </span>
                       <span>{isBn ? 'দিশারী নাগরিক পোর্টাল' : 'Dishari Citizen Portal'}</span>
                     </div>
+                    <p className="text-[11px] text-neutral-500 mt-1 px-1 text-center">
+                      {isBn
+                        ? 'জনবন্ধু AI ভুল করতে পারে। ফি ও সময়সীমা সরকারি পোর্টালে যাচাই করুন।'
+                        : 'Jonobondhu AI can make mistakes. Verify fees and deadlines on official portals.'}
+                    </p>
                   </div>
                 </>
               )}

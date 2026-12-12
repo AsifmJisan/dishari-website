@@ -54,7 +54,7 @@ export const translations = {
     },
     guide: { bn: 'নিয়মাবলী', en: 'Guide' },
     viewAll: { bn: 'সব সেবা দেখুন', en: 'View All Services' },
-    aiTeaser: { bn: 'জনবন্ধু AI — শীঘ্রই আসছে', en: 'Jonobondhu AI — Coming Soon' },
+    aiTeaser: { bn: 'জনবন্ধু AI সহকারী', en: 'Jonobondhu AI Assistant' },
     aiTeaserBadge: {
       bn: 'কৃত্রিম বুদ্ধিমত্তা নাগরিক সহকারী',
       en: 'AI Citizen Assistant',
@@ -65,8 +65,8 @@ export const translations = {
     },
     joinWaitlist: { bn: 'অপেক্ষা তালিকায় যোগ দিন →', en: 'Join Waitlist →' },
     simHeader: {
-      bn: 'দিশারী জনবন্ধু এআই সিমুলেশন',
-      en: 'Dishari Jonobondhu AI Simulation',
+      bn: 'দিশারী জনবন্ধু এআই সহকারী',
+      en: 'Dishari Jonobondhu AI Assistant',
     },
     simUser: {
       bn: 'আমি পাসপোর্ট করতে চাই, কী কাগজ লাগবে?',
