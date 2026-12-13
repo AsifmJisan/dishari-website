@@ -186,6 +186,7 @@ async function runAutofill() {
           fieldMap.env
         )
 
+        let stepHadError = false
         if (result.ok) {
           stepFilled += 1
           totalFilled += 1
@@ -201,8 +202,28 @@ async function runAutofill() {
             labelBn: field.labelBn,
             labelEn: field.labelEn,
           })
+        } else if (result.status === 'error') {
+          stepHadError = true
+          await new Promise<void>((resolve) => {
+            chrome.runtime.sendMessage(
+              {
+                type: 'RUNNER_LOG_EVENT',
+                entry: {
+                  event: 'FIELD_ERROR',
+                  messageBn: `${field.labelBn} পূরণ ব্যর্থ হয়েছে (${result.reason || 'অজানা ত্রুটি'})। অনুগ্রহ করে নিজে যাচাই করুন।`,
+                  messageEn: `Failed to fill ${field.labelEn}: ${result.reason || 'unknown error'}. Please verify manually.`,
+                  level: 'error',
+                },
+                patch: { status: 'error' },
+              } satisfies RuntimeMessage,
+              () => resolve()
+            )
+          })
         }
         await sleep(140)
+        if (stepHadError) {
+          return
+        }
       }
 
       completedSteps.add(activeStep.id)
@@ -219,7 +240,35 @@ async function runAutofill() {
         }
       )
 
-      // Check if CAPTCHA is on this step (e.g., Step 4)
+      // Always pause for human-controlled OTP, payment, or CAPTCHA checkpoints
+      const otpSel = isCheckpointVisible('otp')
+      if (otpSel) {
+        highlightElement(otpSel, '#f59e0b')
+        await emitEvent(
+          { type: 'CHECKPOINT_OTP' },
+          {
+            status: 'waiting_otp',
+            checkpointMessageBn: 'আপনার মোবাইলে আসা ওটিপি (OTP) নিজে লিখুন।',
+          }
+        )
+        await sleep(700)
+        continue
+      }
+
+      const paymentSel = isCheckpointVisible('payment')
+      if (paymentSel) {
+        highlightElement(paymentSel, '#f59e0b')
+        await emitEvent(
+          { type: 'CHECKPOINT_PAYMENT' },
+          {
+            status: 'waiting_payment',
+            checkpointMessageBn: 'সরকারি ফি নিজে পরিশোধ করুন।',
+          }
+        )
+        await sleep(700)
+        continue
+      }
+
       const captchaSel = isCheckpointVisible('captcha')
       if (captchaSel && !announcedCaptcha) {
         announcedCaptcha = true

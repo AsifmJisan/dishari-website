@@ -4,11 +4,11 @@ services:
     container_name: dishari-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: dishari_user
-      POSTGRES_PASSWORD: dishari_password_secure_2026
-      POSTGRES_DB: dishari_db
+      POSTGRES_USER: ${POSTGRES_USER:-dishari_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env}
+      POSTGRES_DB: ${POSTGRES_DB:-dishari_db}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 

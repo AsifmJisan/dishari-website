@@ -7,8 +7,7 @@
 [![React 19](https://img.shields.io/badge/React-19.3-61DAFB?style=flat-square&logo=react)](https://react.dev/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4.0-06B6D4?style=flat-square&logo=tailwindcss)](https://tailwindcss.com/)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
-[![Tesseract OCR v2.4](https://img.shields.io/badge/OCR-Tesseract_Bilingual_v2.4-006A4E?style=flat-square)](https://github.com/naptha/tesseract.js)
-[![Tests Passing](https://img.shields.io/badge/Tests-34%20Passed-brightgreen?style=flat-square)](./tests/)
+[![Tesseract.js v7](https://img.shields.io/badge/OCR-Tesseract.js_v7-006A4E?style=flat-square)](https://github.com/naptha/tesseract.js)
 [![Bangladesh Civic Tech](https://img.shields.io/badge/Civic_Tech-Bangladesh-C8102E?style=flat-square)](https://bangladesh.gov.bd)
 
 ---
@@ -191,9 +190,11 @@ python run_tests.py -v
 
 ## Security & Privacy (নাগরিক ডাটার নিরাপত্তা)
 
-1. **কোনো ব্যক্তিগত তথ্য সংরক্ষিত নয়**: কোডবেসে সম্পূর্ণ জেনেরিক ও ডেমো নাগরিক প্লেসহোল্ডার ব্যবহৃত।
-2. **ক্লায়েন্ট ও ভল্ট এনক্রিপশন**: স্ক্যানকৃত নাগরিক নথি ও পরিচয়পত্রসমূহ ক্লায়েন্ট-সাইড থেকে এনক্রিপ্ট হয়ে সুরক্ষিত লকারে সংরক্ষিত হয়।
-3. **শতভাগ অফিশিয়াল ডাটা**: কোনো অনুমানভিত্তিক তথ্য নেই; প্রতিটি ফি সরকারি গেজেট ও আইনানুগ চার্টার অনুযায়ী সাজানো।
+1. **শক্তিশালী পাসওয়ার্ড হ্যাশিং ও সার্ভার সেশন**: পাসওয়ার্ড `bcryptjs` (cost factor 12) দিয়ে হ্যাশ করা হয় এবং সার্ভার-সাইড PostgreSQL সেশন `HttpOnly`, `SameSite=Lax`, `Secure` (production) কুকি ও CSRF টোকেন দিয়ে প্রমাণীকরণ করা হয়। ব্রাউজার `localStorage`-এ কোনো পাসওয়ার্ড, সেশন টোকেন বা ডকুমেন্ট বেস৬৪ সংরক্ষণ করা হয় না।
+2. **সার্ভার-সাইড এনক্রিপ্টেড ডকুমেন্ট স্টোরেজ**: আপলোডকৃত নথি magic-byte যাচাইকরণ শেষে সার্ভার-সাইডে `AES-256-GCM` (`DOCUMENT_ENCRYPTION_KEY`) দিয়ে এনক্রিপ্ট করে সংরক্ষণ করা হয়। ডকুমেন্ট তালিকা এন্ডপয়েন্ট কখনোই `file_data` ফেরত দেয় না, এবং ডাউনলোডে `nosniff`, `sandbox` CSP ও `attachment` হেডার ব্যবহৃত হয়।
+3. **লিগ্যাসি পাসওয়ার্ড মাইগ্রেশন**: পূর্ববর্তী কোনো প্লেইনটেক্সট সারি থাকলে সার্ভার চালু হওয়ার সময় স্বয়ংক্রিয়ভাবে প্লেইনটেক্সট মান মুছে `password_reset_required = TRUE` সেট করা হয়, অথবা `pnpm --filter server migrate:passwords -- --mode=force-reset` (বা `--mode=hash-in-place`) চালানো যায়।
+4. **এনভায়রনমেন্ট-ভিত্তিক সিক্রেট কনফিগারেশন**: `DATABASE_URL`, `SESSION_SECRET`, `DOCUMENT_ENCRYPTION_KEY`, `FILL_TOKEN_SECRET`, `DOCS_ADMIN_KEY`, `PUBLIC_API_URL`, এবং `ALLOWED_EXTENSION_IDS` শুধুমাত্র স্থানীয় `.env` ফাইলে সেট করতে হবে। প্রোডাকশনে প্রয়োজনীয় সিক্রেট অনুপস্থিত থাকলে সার্ভার শুরুতেই fail-fast করে।
+5. **মানুষ-কেন্দ্রিক অটো-ফিল নিরাপত্তা**: Chrome এক্সটেনশন কখনোই CAPTCHA, OTP, MFA, বা পেমেন্ট বাইপাস করে না এবং শুধুমাত্র অনুমোদিত অরিজিন ও সার্ভিস ম্যাপে কাজ করে।
 
 ---
 

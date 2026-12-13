@@ -93,12 +93,17 @@ export default function LoginPage() {
       return
     }
 
+    if (!password) {
+      setError(isBn ? 'পাসওয়ার্ড লিখুন' : 'Please enter your password')
+      return
+    }
+
     setLoading(true)
 
     try {
       const res = await loginUser({
         identifier,
-        password: password || undefined,
+        password,
       })
 
       if (!res.success || !res.user) {
@@ -852,19 +857,6 @@ export default function LoginPage() {
                         </>
                       )}
                     </button>
-
-                    <div className="text-center pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPhone('01700000000')
-                          setPassword('123456')
-                        }}
-                        className="text-[11px] font-mono text-[#006A4E] hover:underline"
-                      >
-                        {isBn ? 'ডেমো মোবাইল ও পাসওয়ার্ড পূরণ করুন' : 'Fill Demo Mobile & Password'}
-                      </button>
-                    </div>
                   </div>
                 </motion.form>
               )}
@@ -960,20 +952,6 @@ export default function LoginPage() {
                         </>
                       )}
                     </button>
-
-                    <div className="text-center pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setManualNid('5508214930')
-                          setFullNameInput(isBn ? 'ডেমো নাগরিক' : 'Demo Citizen')
-                          setPassword('123456')
-                        }}
-                        className="text-[11px] font-mono text-[#006A4E] hover:underline"
-                      >
-                        {isBn ? 'ডেমো NID স্বয়ংক্রিয় পূরণ করুন' : 'Fill Demo NID Credentials'}
-                      </button>
-                    </div>
                   </div>
                 </motion.form>
               )}
@@ -1058,19 +1036,6 @@ export default function LoginPage() {
                         </>
                       )}
                     </button>
-
-                    <div className="text-center pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmail('citizen@example.bd')
-                          setPassword('123456')
-                        }}
-                        className="text-[11px] font-mono text-[#006A4E] hover:underline"
-                      >
-                        {isBn ? 'ডেমো ইমেইল ও পাসওয়ার্ড পূরণ করুন' : 'Fill Demo Email & Password'}
-                      </button>
-                    </div>
                   </div>
                 </motion.form>
               )}

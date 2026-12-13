@@ -111,6 +111,12 @@ const SERVICE_NAV_ALLOWLIST: Record<string, { titleBn: string; titleEn: string }
   passport: { titleBn: 'ই-পাসপোর্ট আবেদন', titleEn: 'e-Passport Application' },
   'passport-renewal': { titleBn: 'পাসপোর্ট নবায়ন', titleEn: 'Passport Renewal' },
   'birth-registration': { titleBn: 'জন্ম নিবন্ধন', titleEn: 'Birth Registration' },
+  'birth-registration-correction': {
+    titleBn: 'জন্ম নিবন্ধন সংশোধন',
+    titleEn: 'Birth Registration Correction',
+  },
+  'death-registration': { titleBn: 'মৃত্যু নিবন্ধন', titleEn: 'Death Registration' },
+  'overseas-welfare-card': { titleBn: 'প্রবাসী কল্যাণ কার্ড', titleEn: 'Overseas Welfare Card' },
   'land-mutation': { titleBn: 'জমির নামজারি', titleEn: 'Land Mutation' },
   'land-khatian': { titleBn: 'জমির খতিয়ান / ই-পর্চা', titleEn: 'Land Khatian / e-Porcha' },
   'land-tax': { titleBn: 'ভূমি উন্নয়ন কর', titleEn: 'Land Development Tax' },

@@ -169,10 +169,10 @@ function ServicesPageInner() {
   }, [allServices, activeCategory, searchQuery])
 
   const getSubmissionLabel = (type: string) => {
-    if (type === 'online') {
+    if (type === 'online_bot' || type === 'online') {
       return lang === 'bn' ? 'অনলাইন সেবা' : 'Online Service'
     }
-    if (type === 'offline') {
+    if (type === 'pdf_only' || type === 'offline') {
       return lang === 'bn' ? 'সরাসরি অফিসে' : 'In-Person Desk'
     }
     return lang === 'bn' ? 'মিশ্র (অনলাইন + অফিস)' : 'Hybrid (Portal + Desk)'

@@ -778,7 +778,7 @@ export default function JonobondhuPage() {
           {isTyping && (
             <div className="flex items-start gap-2.5 sm:gap-3">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 border border-neutral-200 bg-white overflow-hidden">
-                <img src="/logo.svg" alt="Dishari" className="w-6 h-6 object-contain" />
+                <img src="/icons/dishari_mark.svg" alt="Dishari" className="w-6 h-6 object-contain" />
               </div>
               <div className="px-4 py-3 rounded-2xl rounded-tl-xs bg-white border border-neutral-200/90 text-slate-600 text-[13px] flex items-center gap-2 shadow-xs">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#006A4E]" />

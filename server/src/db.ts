@@ -1,3 +1,4 @@
+import fs from 'fs'
 import pg from 'pg'
 import dotenv from 'dotenv'
 
@@ -5,9 +6,26 @@ dotenv.config()
 
 const { Pool } = pg
 
-const isProduction = process.env.NODE_ENV === 'production' || (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('localhost'))
+const databaseUrl = process.env.DATABASE_URL?.trim()
+const isProduction =
+  process.env.NODE_ENV === 'production' ||
+  Boolean(databaseUrl && !databaseUrl.includes('localhost') && !databaseUrl.includes('127.0.0.1'))
+
+function buildSslConfig(): pg.PoolConfig['ssl'] {
+  if (!isProduction) return undefined
+  const caPath = process.env.PGSSLROOTCERT?.trim()
+  if (caPath && fs.existsSync(caPath)) {
+    return {
+      rejectUnauthorized: true,
+      ca: fs.readFileSync(caPath, 'utf8'),
+    }
+  }
+  return { rejectUnauthorized: true }
+}
 
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://dishari_user:dishari_password_secure_2026@localhost:5432/dishari_db',
-  ssl: isProduction ? { rejectUnauthorized: false } : undefined,
+  connectionString: databaseUrl,
+  ssl: buildSslConfig(),
+  connectionTimeoutMillis: 10_000,
+  idleTimeoutMillis: 30_000,
 })

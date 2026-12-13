@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { escapeHtml, isSafeImageDataUri } from '@/lib/sanitize'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   FileText,
@@ -583,20 +584,24 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
   }
 
   const handlePrint = (doc: CitizenDocument) => {
-    if (!doc.file_data) return
-    const printWindow = window.open('', '_blank')
+    if (!isSafeImageDataUri(doc.file_data)) return
+    const printWindow = window.open('', '_blank', 'noopener,noreferrer')
     if (!printWindow) return
+    const safeTitle = escapeHtml(doc.file_name)
+    const safeSrc = escapeHtml(doc.file_data)
     printWindow.document.write(`
+      <!doctype html>
       <html>
         <head>
-          <title>${doc.file_name} — Dishari Citizen Vault</title>
+          <meta charset="utf-8" />
+          <title>${safeTitle} — Dishari Citizen Vault</title>
           <style>
             body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #fff; }
             img { max-width: 100%; max-height: 100vh; object-fit: contain; }
           </style>
         </head>
         <body>
-          <img src="${doc.file_data}" onload="window.print(); window.close();" />
+          <img src="${safeSrc}" onload="window.print(); window.close();" />
         </body>
       </html>
     `)

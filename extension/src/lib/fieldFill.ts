@@ -1,3 +1,5 @@
+import { validateFileDownloadUrl } from './security'
+
 export type FieldType = 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'date' | 'file'
 
 export interface FieldFillSpec {
@@ -97,7 +99,11 @@ function resolveSelectValue(
 
 async function fillFileInput(inputEl: HTMLInputElement, fileInfo: FilePayload): Promise<FillResult> {
   try {
-    const res = await fetch(fileInfo.url)
+    const safeUrl = validateFileDownloadUrl(fileInfo.url)
+    if (!safeUrl) {
+      return { ok: false, status: 'error', reason: 'Disallowed file download URL origin' }
+    }
+    const res = await fetch(safeUrl, { credentials: 'omit' })
     if (!res.ok) {
       return { ok: false, status: 'error', reason: `File fetch failed (${res.status})` }
     }
@@ -175,14 +181,20 @@ export async function fillField(
     return { ok: false, status: 'error', reason: 'Element not found' }
   }
 
-  if (spec.type === 'checkbox' && el instanceof HTMLInputElement) {
+  if (spec.type === 'checkbox') {
+    if (!(el instanceof HTMLInputElement)) {
+      return { ok: false, status: 'error', reason: 'Expected checkbox input element' }
+    }
     const shouldCheck = strVal === 'true' || strVal === '1' || strVal.toLowerCase() === 'yes'
     el.checked = shouldCheck
     el.dispatchEvent(new Event('change', { bubbles: true }))
     return { ok: true, status: 'filled' }
   }
 
-  if (spec.type === 'select' && el instanceof HTMLSelectElement) {
+  if (spec.type === 'select') {
+    if (!(el instanceof HTMLSelectElement)) {
+      return { ok: false, status: 'error', reason: 'Expected select element' }
+    }
     const resolved = resolveSelectValue(el, strVal, spec.valueMap)
     if (resolved === null) {
       return { ok: false, status: 'error', reason: 'Matching select option not found' }
@@ -191,7 +203,10 @@ export async function fillField(
     return { ok: true, status: 'filled' }
   }
 
-  if (spec.type === 'date' && el instanceof HTMLInputElement) {
+  if (spec.type === 'date') {
+    if (!(el instanceof HTMLInputElement)) {
+      return { ok: false, status: 'error', reason: 'Expected date input element' }
+    }
     const formatted = formatDateValue(strVal, spec.format ?? (el.type === 'date' ? 'YYYY-MM-DD' : 'DD/MM/YYYY'))
     setNativeValue(el, formatted)
     return { ok: true, status: 'filled' }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { escapeHtml } from '@/lib/sanitize'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -162,20 +163,22 @@ export default function ApplicationModal({
   }
 
   const handlePrint = (app: CitizenApplication) => {
-    const printWindow = window.open('', '_blank')
+    const printWindow = window.open('', '_blank', 'noopener,noreferrer')
     if (!printWindow) return
 
-    const dateFormatted = new Date(app.submitted_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US')
+    const dateFormatted = escapeHtml(new Date(app.submitted_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US'))
     const applicant = app.applicant_data || {}
     const attachedDocs = app.documents_attached || ['জাতীয় পরিচয়পত্র', 'পাসপোর্ট সাইজ ছবি']
+    const safeDocketId = escapeHtml(app.docket_id)
+    const safeTitleBn = escapeHtml(app.service_name_bn)
+    const safeTitleEn = escapeHtml(app.service_name_en)
 
     printWindow.document.write(`
       <!DOCTYPE html>
-      <html lang="${lang}">
+      <html lang="${escapeHtml(lang)}">
         <head>
           <meta charset="utf-8">
-          <title>${app.docket_id} - ${lang === 'bn' ? app.service_name_bn : app.service_name_en}</title>
-          <link href="https://fonts.maateen.me/kalpurush/font.css" rel="stylesheet">
+          <title>${safeDocketId} - ${lang === 'bn' ? safeTitleBn : safeTitleEn}</title>
           <style>
             @page { size: A4; margin: 15mm; }
             body { font-family: 'Kalpurush', 'Times New Roman', serif; color: #18181b; line-height: 1.5; padding: 10px; background: #ffffff; }
@@ -202,10 +205,10 @@ export default function ApplicationModal({
               <tr>
                 <td>
                   <div class="govt-title">${lang === 'bn' ? 'গণপ্রজাতন্ত্রী বাংলাদেশ নাগরিক সেবা কার্যপত্র' : 'Government Citizen Service Assistance Docket'}</div>
-                  <div style="font-size: 12px; margin-top: 2px; color: #52525b;">${app.service_name_bn} (${app.service_name_en})</div>
+                  <div style="font-size: 12px; margin-top: 2px; color: #52525b;">${safeTitleBn} (${safeTitleEn})</div>
                 </td>
                 <td style="text-align: right; vertical-align: top;">
-                  <div class="docket-badge">${app.docket_id}</div>
+                  <div class="docket-badge">${safeDocketId}</div>
                   <div style="font-size: 11px; margin-top: 4px; color: #71717a;">${dateFormatted}</div>
                 </td>
               </tr>
@@ -213,16 +216,16 @@ export default function ApplicationModal({
 
             <div class="section-heading">${lang === 'bn' ? '১. আবেদনকারীর বিবরণ' : '1. Applicant Information'}</div>
             <table class="data-table">
-              <tr><td class="label">${lang === 'bn' ? 'নাগরিক নাম' : 'Name'}:</td><td><strong>${applicant.fullName || 'নাগরিক'}</strong></td></tr>
-              <tr><td class="label">${lang === 'bn' ? 'জাতীয় পরিচয়পত্র / আইডি' : 'Citizen ID / NID'}:</td><td><strong>${applicant.citizenId || 'BD-USER-782'}</strong></td></tr>
-              ${applicant.dob ? `<tr><td class="label">${lang === 'bn' ? 'জন্মতারিখ' : 'Date of Birth'}:</td><td>${applicant.dob}</td></tr>` : ''}
-              ${applicant.fatherName ? `<tr><td class="label">${lang === 'bn' ? 'পিতার নাম' : "Father's Name"}:</td><td>${applicant.fatherName}</td></tr>` : ''}
-              ${applicant.motherName ? `<tr><td class="label">${lang === 'bn' ? 'মাতার নাম' : "Mother's Name"}:</td><td>${applicant.motherName}</td></tr>` : ''}
-              ${applicant.bloodGroup ? `<tr><td class="label">${lang === 'bn' ? 'রক্তের গ্রুপ' : 'Blood Group'}:</td><td>${applicant.bloodGroup}</td></tr>` : ''}
-              ${applicant.roll ? `<tr><td class="label">${lang === 'bn' ? 'রোল ও শিক্ষা বোর্ড' : 'Roll & Board'}:</td><td>রোল: ${applicant.roll}, রেজি: ${applicant.regNo || ''} (${applicant.board || ''})</td></tr>` : ''}
-              ${applicant.address ? `<tr><td class="label">${lang === 'bn' ? 'ঠিকানা' : 'Address'}:</td><td>${applicant.address}</td></tr>` : ''}
-              <tr><td class="label">${lang === 'bn' ? 'মোবাইল' : 'Phone'}:</td><td>${applicant.phone || '+8801700000000'}</td></tr>
-              <tr><td class="label">${lang === 'bn' ? 'স্থিতি' : 'Status'}:</td><td><strong style="color: #006A4E;">✓ ${app.status.toUpperCase()} (AI VERIFIED)</strong></td></tr>
+              <tr><td class="label">${lang === 'bn' ? 'নাগরিক নাম' : 'Name'}:</td><td><strong>${escapeHtml(applicant.fullName || 'নাগরিক')}</strong></td></tr>
+              <tr><td class="label">${lang === 'bn' ? 'জাতীয় পরিচয়পত্র / আইডি' : 'Citizen ID / NID'}:</td><td><strong>${escapeHtml(applicant.citizenId || '')}</strong></td></tr>
+              ${applicant.dob ? `<tr><td class="label">${lang === 'bn' ? 'জন্মতারিখ' : 'Date of Birth'}:</td><td>${escapeHtml(applicant.dob)}</td></tr>` : ''}
+              ${applicant.fatherName ? `<tr><td class="label">${lang === 'bn' ? 'পিতার নাম' : "Father's Name"}:</td><td>${escapeHtml(applicant.fatherName)}</td></tr>` : ''}
+              ${applicant.motherName ? `<tr><td class="label">${lang === 'bn' ? 'মাতার নাম' : "Mother's Name"}:</td><td>${escapeHtml(applicant.motherName)}</td></tr>` : ''}
+              ${applicant.bloodGroup ? `<tr><td class="label">${lang === 'bn' ? 'রক্তের গ্রুপ' : 'Blood Group'}:</td><td>${escapeHtml(applicant.bloodGroup)}</td></tr>` : ''}
+              ${applicant.roll ? `<tr><td class="label">${lang === 'bn' ? 'রোল ও শিক্ষা বোর্ড' : 'Roll & Board'}:</td><td>রোল: ${escapeHtml(applicant.roll)}, রেজি: ${escapeHtml(applicant.regNo || '')} (${escapeHtml(applicant.board || '')})</td></tr>` : ''}
+              ${applicant.address ? `<tr><td class="label">${lang === 'bn' ? 'ঠিকানা' : 'Address'}:</td><td>${escapeHtml(applicant.address)}</td></tr>` : ''}
+              <tr><td class="label">${lang === 'bn' ? 'মোবাইল' : 'Phone'}:</td><td>${escapeHtml(applicant.phone || '')}</td></tr>
+              <tr><td class="label">${lang === 'bn' ? 'স্থিতি' : 'Status'}:</td><td><strong style="color: #006A4E;">${escapeHtml(app.status.toUpperCase())}</strong></td></tr>
             </table>
 
             <div class="section-heading">${lang === 'bn' ? '২. সংযুক্ত নথিপত্র' : '2. Attached Documents'}</div>
@@ -230,7 +233,7 @@ export default function ApplicationModal({
               <thead><tr><th>#</th><th>কাগজপত্রের নাম</th><th>স্ট্যাটাস</th></tr></thead>
               <tbody>
                 ${attachedDocs.map((doc: string, idx: number) => `
-                  <tr><td>${idx + 1}</td><td><strong>${doc}</strong></td><td style="color:#006A4E; font-weight: bold;">✓ যাচাইকৃত</td></tr>
+                  <tr><td>${idx + 1}</td><td><strong>${escapeHtml(doc)}</strong></td><td style="color:#006A4E; font-weight: bold;">সংযুক্ত</td></tr>
                 `).join('')}
               </tbody>
             </table>

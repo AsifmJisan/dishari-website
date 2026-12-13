@@ -276,7 +276,10 @@ export async function handleJonobondhuChat(
         source: 'ai',
         provider: 'gemini',
       }
-    } catch {
+    } catch (err) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.warn('[Jonobondhu Chat] Gemini failed:', err instanceof Error ? err.message : 'unknown error')
+      }
       // Fall through to Groq
     }
   }
@@ -293,7 +296,10 @@ export async function handleJonobondhuChat(
         source: 'ai',
         provider: 'groq',
       }
-    } catch {
+    } catch (err) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.warn('[Jonobondhu Chat] Groq failed:', err instanceof Error ? err.message : 'unknown error')
+      }
       // Fall through to non-AI fallback
     }
   }

@@ -221,7 +221,7 @@ export function parseDocumentText(rawText: string, preferredDocType?: string): P
     }
   }
 
-  // Board Detection
+  // Board Detection (Unicode-safe for both English and Bengali board names)
   const boards = [
     'Dhaka', 'Chattogram', 'Chittagong', 'Rajshahi', 'Cumilla', 'Comilla',
     'Barishal', 'Barisal', 'Sylhet', 'Dinajpur', 'Mymensingh', 'Madrasah',
@@ -229,7 +229,11 @@ export function parseDocumentText(rawText: string, preferredDocType?: string): P
     'কুমিল্লা', 'বরিশাল', 'সিলেট', 'দিনাজপুর', 'ময়মনসিংহ', 'মাদ্রাসা',
   ]
   for (const b of boards) {
-    if (new RegExp('\\b' + b + '\\b', 'i').test(cleanRaw)) {
+    const isAscii = /^[A-Za-z]+$/.test(b)
+    const matched = isAscii
+      ? new RegExp('\\b' + b + '\\b', 'i').test(cleanRaw)
+      : cleanRaw.includes(b)
+    if (matched) {
       result.board = b
       break
     }
@@ -314,20 +318,13 @@ export function parseDocumentText(rawText: string, preferredDocType?: string): P
   if (/REGISTERED\s*PERSON/i.test(cleanRaw)) {
     // Birth Certificate BDRIS table format
     const regMatch =
-      cleanRaw.match(/REGISTERED\s*PERSON\s*(?:[1I]40|MD|MD\.)?\s*([A-Za-z\s]+?)(?:—|–|-|\n|\r)/i) ||
-      cleanRaw.match(/REGISTERED\s*PERSON(?:\s*NAME)?[:\s]+([A-Za-z\s]{3,35})/i)
-    let enName = ''
+      cleanRaw.match(/REGISTERED\s*PERSON\s*(?:NAME)?[:\s]+([A-Za-z.\s]{3,40})(?:—|–|-|\n|\r|$)/i)
     if (regMatch) {
-      enName = regMatch[1].trim().replace(/^[^A-Za-z]+/, '').replace(/[^A-Za-z\s]/g, '').trim()
-      if (!enName.startsWith('MD') && /REGISTERED\s*PERSON\s*(?:[1I]40|MD)/i.test(cleanRaw)) {
-        enName = 'MD ' + enName
+      const enName = regMatch[1].trim().replace(/^[^A-Za-z]+/, '').replace(/[^A-Za-z.\s]/g, '').trim()
+      if (enName && !/MOTHER|FATHER|PLACE|SEX|BIRTH|NATIONALITY/i.test(enName)) {
+        result.full_name_en = enName
       }
     }
-    const jisanMatch = cleanRaw.match(/NAME\s+([A-Z]{3,15})/i)
-    if (jisanMatch && !enName.includes(jisanMatch[1]) && !/MOTHER|FATHER|PLACE|SEX|BIRTH|NATIONALITY/i.test(jisanMatch[1])) {
-      enName += (enName ? ' ' : '') + jisanMatch[1]
-    }
-    if (enName) result.full_name_en = enName
   } else {
     // NID / Admit Card English Name
     const lines = cleanRaw.split(/\r?\n/)
@@ -348,13 +345,9 @@ export function parseDocumentText(rawText: string, preferredDocType?: string): P
 
   // 9. Bengali Name
   if (/নিবন্ধিত\s*ব্যক্তির/i.test(cleanRaw)) {
-    const regBnMatch = cleanRaw.match(/নিবন্ধিত\s*ব্যক্তির\s*(?:নাম)?[:\s]*([\u0980-\u09FF\.\s]+?)(?:REGISTERED|\r|\n)/i)
-    let bnName = regBnMatch ? regBnMatch[1].trim() : ''
-    const jisanBn = cleanRaw.match(/নাম\s*([\u0980-\u09FF]+)/)
-    if (jisanBn && !bnName.includes(jisanBn[1]) && !/পিতা|মাতা|জন্ম|বাংলাদেশ/.test(jisanBn[1])) {
-      bnName += (bnName ? ' ' : '') + jisanBn[1]
-    }
-    if (bnName && bnName.length >= 3) {
+    const regBnMatch = cleanRaw.match(/নিবন্ধিত\s*ব্যক্তির\s*(?:নাম)?[:\s]*([\u0980-\u09FF\.\s]+?)(?:REGISTERED|\r|\n|$)/i)
+    const bnName = regBnMatch ? regBnMatch[1].trim() : ''
+    if (bnName && bnName.length >= 3 && !/পিতা|মাতা|জন্ম|বাংলাদেশ/.test(bnName)) {
       result.full_name_bn = bnName
     }
   } else {
@@ -391,8 +384,7 @@ export function parseDocumentText(rawText: string, preferredDocType?: string): P
   if (tableFatherBn && !/জাতীয়তা|পিতা|মাতা/.test(tableFatherBn[1])) {
     let f = tableFatherBn[1].trim().replace(/FATHER.*$/i, '').trim()
     f = f.replace(/[^A-Za-z\u0980-\u09FF\.\s]/g, '').trim()
-    if (cleanRaw.includes('ইসলাম') && !f.includes('ইসলাম')) f += ' ইসলাম'
-    result.father_name = f
+    if (f) result.father_name = f
   } else if (tableFatherEn) {
     let f = tableFatherEn[1].trim().replace(/(?:BANGLADESHI|NATIONALITY|MOTHER|PLACE).*$/i, '').trim()
     f = f.replace(/[^A-Za-z\u0980-\u09FF\.\s]/g, '').trim()
@@ -504,68 +496,88 @@ export async function runJavaScriptOCR(
     let recognizedText = ''
     let confidence = 0
 
-    const metadata = await sharp(imageBuffer).metadata().catch(() => null)
-    const isColored = metadata && metadata.channels && metadata.channels >= 3
+    const MAX_INPUT_PIXELS = 25_000_000 // Guard against decompression bombs (e.g. 5000x5000)
+    const metadata = await sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata().catch(() => null)
+    if (!metadata || !metadata.width || !metadata.height) {
+      return {
+        success: false,
+        document: { doc_title: 'Unreadable image', confidence: 0 },
+        rawText: '',
+      }
+    }
+    if (metadata.width * metadata.height > MAX_INPUT_PIXELS) {
+      return {
+        success: false,
+        document: { doc_title: 'Image dimensions exceed safe limit', confidence: 0 },
+        rawText: '',
+      }
+    }
+    const isColored = metadata.channels !== undefined && metadata.channels >= 3
 
-    // Strategy 1: For colored watermarked documents (such as Bangladeshi admit cards with pink/red Guilloche borders),
-    // extracting the green channel effectively strips red/pink ink into white background and makes dark text stand out!
+    // Strategy 1: Green channel extraction for colored watermarked documents
     if (docType === 'educational_transcript' || isColored) {
+      let worker: any = null
       try {
-        const width = metadata?.width || 1000
-        const scale = Math.max(1.8, Math.min(3, 2400 / width))
-        const greenBuffer = await sharp(imageBuffer)
+        const width = metadata.width
+        const targetWidth = Math.min(2400, Math.round(width * Math.max(1.2, Math.min(2.5, 2400 / width))))
+        const greenBuffer = await sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS })
           .extractChannel('green')
-          .resize(Math.round(width * scale))
+          .resize(targetWidth)
           .linear(1.5, -30)
           .toBuffer()
 
-        const worker = await createSafeWorker(['eng', 'ben'], tessDir)
+        worker = await createSafeWorker(['eng', 'ben'], tessDir)
         if (worker) {
           const greenRes = await worker.recognize(greenBuffer)
-          await worker.terminate()
-
           if (greenRes.data.text && greenRes.data.text.trim().length > 30) {
             recognizedText = greenRes.data.text
             confidence = greenRes.data.confidence
           }
         }
       } catch (greenErr) {
-        console.warn('Green channel OCR attempt skipped:', greenErr)
+        console.warn('Green channel OCR attempt skipped:', greenErr instanceof Error ? greenErr.message : 'unknown')
+      } finally {
+        if (worker) {
+          await worker.terminate().catch(() => {})
+        }
       }
     }
 
-    // Strategy 2: If green channel wasn't used or yielded insufficient text, use standard grayscale/normalize
+    // Strategy 2: Standard grayscale/normalize
     if (!recognizedText || recognizedText.trim().length < 30) {
       let processedBuffer = imageBuffer
       try {
-        const width = metadata?.width || 0
-        const height = metadata?.height || 0
-        let sharpPipeline = sharp(imageBuffer)
+        const width = metadata.width
+        const height = metadata.height
+        let sharpPipeline = sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS })
         if (width > 0 && width < 1200) {
-          const scale = Math.max(1.5, Math.min(3, 1400 / width))
+          const scale = Math.max(1.5, Math.min(2.5, 1400 / width))
           sharpPipeline = sharpPipeline.resize(Math.round(width * scale), Math.round(height * scale), {
             kernel: 'lanczos3',
           })
         }
         processedBuffer = await sharpPipeline.grayscale().normalize().toBuffer()
       } catch (sharpErr) {
-        console.warn('Sharp image preprocessing skipped:', sharpErr)
+        console.warn('Sharp image preprocessing skipped:', sharpErr instanceof Error ? sharpErr.message : 'unknown')
         processedBuffer = imageBuffer
       }
 
+      let worker: any = null
       try {
-        const worker = await createSafeWorker(['eng', 'ben'], tessDir)
+        worker = await createSafeWorker(['eng', 'ben'], tessDir)
         if (worker) {
           const stdRes = await worker.recognize(processedBuffer)
-          await worker.terminate()
-
           if ((stdRes.data.text || '').length > recognizedText.length) {
             recognizedText = stdRes.data.text
             confidence = stdRes.data.confidence
           }
         }
       } catch (stdErr) {
-        console.warn('Standard OCR attempt failed:', stdErr)
+        console.warn('Standard OCR attempt failed:', stdErr instanceof Error ? stdErr.message : 'unknown')
+      } finally {
+        if (worker) {
+          await worker.terminate().catch(() => {})
+        }
       }
     }
 
@@ -573,14 +585,13 @@ export async function runJavaScriptOCR(
     const parsed = parseDocumentText(recognizedText, docType)
     parsed.confidence = Math.round(confidence)
 
-    // Strategy 3: Targeted Roll & Reg box crop for Admit Cards (both HSC & SSC)
-    // On Bangladeshi admit cards, Roll and Reg are placed in a distinct boxed cell on the right side (~65%-98% width, ~30%-58% height).
-    // Extracting this box with English OCR prevents interference from Guilloche watermarks and table grid lines.
+    // Strategy 3: Targeted Roll & Reg box crop for Admit Cards
     if (
       (docType === 'educational_transcript' || /admit|certificate|secondary|intermediate|roll|reg/i.test(recognizedText)) &&
       (!parsed.roll || !parsed.reg_no) &&
-      metadata?.width && metadata?.height
+      metadata.width && metadata.height
     ) {
+      let cropWorker: any = null
       try {
         const left = Math.round(metadata.width * 0.65)
         const top = Math.round(metadata.height * 0.30)
@@ -588,17 +599,15 @@ export async function runJavaScriptOCR(
         const height = Math.min(Math.round(metadata.height * 0.28), metadata.height - top)
 
         if (width > 50 && height > 30) {
-          const cropped = await sharp(imageBuffer)
+          const cropped = await sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS })
             .extract({ left, top, width, height })
             .grayscale()
             .normalize()
             .toBuffer()
 
-          const cropWorker = await createSafeWorker(['eng'], tessDir)
+          cropWorker = await createSafeWorker(['eng'], tessDir)
           if (cropWorker) {
             const cropRes = await cropWorker.recognize(cropped)
-            await cropWorker.terminate()
-
             const cropText = cropRes.data.text || ''
             if (!parsed.roll) {
               const rollMatch = cropText.match(/(?:Roll|রোল)\s*(?:No\.?|Number)?[:\s.\-c=\|]+([0-9]{5,8})/i) || cropText.match(/\b\d{6}\b/)
@@ -615,7 +624,11 @@ export async function runJavaScriptOCR(
           }
         }
       } catch (cropErr) {
-        console.warn('Targeted Roll/Reg box crop skipped:', cropErr)
+        console.warn('Targeted Roll/Reg box crop skipped:', cropErr instanceof Error ? cropErr.message : 'unknown')
+      } finally {
+        if (cropWorker) {
+          await cropWorker.terminate().catch(() => {})
+        }
       }
     }
 

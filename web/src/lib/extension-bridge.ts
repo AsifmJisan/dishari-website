@@ -51,8 +51,8 @@ export function sendStartFillToExtension(payload: {
 
     const onAck = (event: MessageEvent) => {
       if (event.source !== window || event.origin !== window.location.origin) return
-      const data = event.data as { type?: string; ok?: boolean; error?: string } | null
-      if (data?.type === 'DISHARI_FILL_ACK') {
+      const data = event.data as { type?: string; taskId?: string; ok?: boolean; error?: string } | null
+      if (data?.type === 'DISHARI_FILL_ACK' && (!data.taskId || data.taskId === payload.taskId)) {
         window.clearTimeout(timeout)
         window.removeEventListener('message', onAck)
         resolve({ ok: Boolean(data.ok), error: data.error })

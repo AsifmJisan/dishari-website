@@ -23,6 +23,7 @@ import {
 import { useLanguage } from '@/lib/language-context'
 import { t } from '@/lib/translations'
 import { cn } from '@/lib/utils'
+import { fetchCurrentUser, logoutUser } from '@/lib/api'
 import type { CitizenDocument, CitizenApplication, CitizenDeadline } from '@/types'
 import {
   fetchDocuments,
@@ -71,32 +72,30 @@ function DashboardInner() {
     }
   }, [searchParams])
 
-  // Check auth
+  // Server-authoritative session check (never trusts localStorage)
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('dishari_user')
-      const loggedFlag = localStorage.getItem('dishari_logged_in')
-      if (raw && loggedFlag === 'true') {
-        const u = JSON.parse(raw)
-        setUser(u)
-        setIsLoggedIn(true)
-        if (u.citizen_id) setCitizenId(u.citizen_id)
-      } else {
-        setIsLoggedIn(false)
-      }
-
-      // Pre-hydrate documents from persistent cache immediately
-      const cachedDocs = localStorage.getItem('dishari_cached_docs')
-      if (cachedDocs) {
-        const parsed = JSON.parse(cachedDocs)
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setDocuments(parsed)
+    let active = true
+    const checkSession = async () => {
+      try {
+        const currentUser = await fetchCurrentUser()
+        if (!active) return
+        if (currentUser) {
+          setUser(currentUser)
+          setIsLoggedIn(true)
+          if (currentUser.citizen_id) setCitizenId(currentUser.citizen_id)
+        } else {
+          setUser(null)
+          setIsLoggedIn(false)
         }
+      } catch {
+        if (active) setIsLoggedIn(false)
+      } finally {
+        if (active) setCheckedAuth(true)
       }
-    } catch {
-      setIsLoggedIn(false)
-    } finally {
-      setCheckedAuth(true)
+    }
+    checkSession()
+    return () => {
+      active = false
     }
   }, [])
 
@@ -127,37 +126,25 @@ function DashboardInner() {
     return Math.min(100, Math.max(2, (totalSizeBytes / (100 * 1024 * 1024)) * 100))
   }, [totalSizeBytes])
 
-  // Load backend data
+  // Load backend data strictly for authenticated user
   const loadDashboardData = async () => {
     setLoadingData(true)
     try {
-      const stored = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('dishari_user') || '{}') : {}
-      const effectiveUserId = user?.id || stored?.id || 1
-      const [docs, apps, dls] = await Promise.all([
-        fetchDocuments(effectiveUserId),
-        fetchApplications(effectiveUserId),
-        fetchDeadlines(),
-      ])
-
-      // Retain cached docs if fetch is temporarily empty
-      if (docs && docs.length > 0) {
-        setDocuments(docs)
-      } else if (typeof window !== 'undefined') {
-        const cached = localStorage.getItem('dishari_cached_docs')
-        if (cached) {
-          const parsed = JSON.parse(cached)
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setDocuments(parsed)
-          } else {
-            setDocuments([])
-          }
-        } else {
-          setDocuments([])
-        }
-      }
-
-      setApplications(apps)
+      const dls = await fetchDeadlines()
       setDeadlines(dls)
+      if (!isLoggedIn || !user?.id) {
+        setDocuments([])
+        setApplications([])
+        return
+      }
+      const [docs, apps] = await Promise.all([
+        fetchDocuments(),
+        fetchApplications(),
+      ])
+      setDocuments(docs)
+      setApplications(apps)
+    } catch {
+      // Do not fabricate fake documents or applications on failure
     } finally {
       setLoadingData(false)
     }
@@ -169,13 +156,12 @@ function DashboardInner() {
     }
   }, [checkedAuth, isLoggedIn, user?.id])
 
-  const handleLogout = () => {
-    try {
-      localStorage.removeItem('dishari_user')
-      localStorage.removeItem('dishari_logged_in')
-    } catch {}
+  const handleLogout = async () => {
+    await logoutUser()
     setIsLoggedIn(false)
     setUser(null)
+    setDocuments([])
+    setApplications([])
     router.push('/')
   }
 

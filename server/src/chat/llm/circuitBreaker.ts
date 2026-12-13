@@ -61,10 +61,7 @@ export async function fetchWithTimeoutAndRetry(
     } catch (err) {
       clearTimeout(timer)
       lastError = err
-      if (attempt === 0 && (err as any)?.name !== 'AbortError') {
-        // Only retry HTTP 429/503, not network/abort errors
-        throw err
-      }
+      // Only retry HTTP 429/503, not network/abort errors
       throw err
     }
   }

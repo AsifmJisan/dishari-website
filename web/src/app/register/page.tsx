@@ -376,22 +376,6 @@ export default function RegisterPage() {
     }, 1100)
   }
 
-  // Quick Demo Auto-fill for conventional forms
-  const handleAutoFillDemo = () => {
-    setFullName(isBn ? 'ডেমো নাগরিক' : 'Demo Citizen')
-    setPassword('123456')
-    setConfirmPassword('123456')
-    if (mode === 'phone') {
-      setPhone('01700000000')
-    } else if (mode === 'manual_nid') {
-      setManualNid('5508214930')
-      setPhone('01700000000')
-    } else if (mode === 'email') {
-      setEmail('citizen@example.bd')
-      setPhone('01700000000')
-    }
-  }
-
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-[#F5F6F8] text-neutral-900 font-sans">
       <input
@@ -1010,16 +994,6 @@ export default function RegisterPage() {
                         </>
                       )}
                     </button>
-
-                    <div className="text-center">
-                      <button
-                        type="button"
-                        onClick={handleAutoFillDemo}
-                        className="text-[11px] font-mono text-[#006A4E] hover:underline"
-                      >
-                        {isBn ? 'ডেমো তথ্য পূরণ করুন' : 'Fill Demo Information'}
-                      </button>
-                    </div>
                   </div>
                 </motion.form>
               )}
@@ -1142,16 +1116,6 @@ export default function RegisterPage() {
                         </>
                       )}
                     </button>
-
-                    <div className="text-center">
-                      <button
-                        type="button"
-                        onClick={handleAutoFillDemo}
-                        className="text-[11px] font-mono text-[#006A4E] hover:underline"
-                      >
-                        {isBn ? 'ডেমো তথ্য পূরণ করুন' : 'Fill Demo Information'}
-                      </button>
-                    </div>
                   </div>
                 </motion.form>
               )}
@@ -1276,16 +1240,6 @@ export default function RegisterPage() {
                         </>
                       )}
                     </button>
-
-                    <div className="text-center">
-                      <button
-                        type="button"
-                        onClick={handleAutoFillDemo}
-                        className="text-[11px] font-mono text-[#006A4E] hover:underline"
-                      >
-                        {isBn ? 'ডেমো তথ্য পূরণ করুন' : 'Fill Demo Information'}
-                      </button>
-                    </div>
                   </div>
                 </motion.form>
               )}

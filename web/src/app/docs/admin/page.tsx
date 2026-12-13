@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Lock, Eye, EyeOff, Save, CheckCircle2, AlertCircle, Calendar } from 'lucide-react'
 import { DishariLogo } from '@/components/shared/DishariLogo'
+import { loginAdmin, logoutUser } from '@/lib/api'
 import type { DocsConfig } from '@/lib/docs-data'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
@@ -17,20 +18,29 @@ export default function DocsAdminPage() {
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [loading, setLoading] = useState(false)
 
-  async function fetchConfig(key: string) {
+  async function handleAdminLogin(key: string) {
     setLoading(true)
+    setMsg(null)
     try {
-      const res = await fetch(`${API_BASE}/docs/config`)
-      if (res.ok) {
-        const data = await res.json()
-        setConfig(data)
-        setForm({
-          isPublic: data.isPublic,
-          startDate: data.startDate ? data.startDate.slice(0, 16) : '2026-06-10T00:00',
-          endDate: data.endDate ? data.endDate.slice(0, 16) : '2026-06-14T23:59',
-        })
-        setAuthed(true)
+      const authRes = await loginAdmin(key)
+      if (!authRes.success) {
+        setMsg({ type: 'error', text: authRes.error || 'Invalid admin credentials.' })
+        return
       }
+      const res = await fetch(`${API_BASE}/docs/config`, { credentials: 'include' })
+      if (!res.ok) {
+        setMsg({ type: 'error', text: 'Authenticated, but failed to load docs configuration.' })
+        return
+      }
+      const data = await res.json()
+      setConfig(data)
+      setForm({
+        isPublic: data.isPublic,
+        startDate: data.startDate ? data.startDate.slice(0, 16) : '2026-06-10T00:00',
+        endDate: data.endDate ? data.endDate.slice(0, 16) : '2026-06-14T23:59',
+      })
+      setAdminKey('')
+      setAuthed(true)
     } catch {
       setMsg({ type: 'error', text: 'Could not connect to server.' })
     } finally {
@@ -42,17 +52,30 @@ export default function DocsAdminPage() {
     setSaving(true)
     setMsg(null)
     try {
+      const csrfMatch = document.cookie.match(/(?:^|;\s*)dishari_csrf=([^;]+)/)
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (csrfMatch) headers['X-CSRF-Token'] = decodeURIComponent(csrfMatch[1])
+
       const res = await fetch(`${API_BASE}/docs/config`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
-        body: JSON.stringify({ isPublic: form.isPublic, startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString() }),
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          isPublic: form.isPublic,
+          startDate: new Date(form.startDate).toISOString(),
+          endDate: new Date(form.endDate).toISOString(),
+        }),
       })
       if (res.ok) {
         const data = await res.json()
         setConfig(data.config)
         setMsg({ type: 'success', text: 'Configuration saved successfully!' })
+      } else if (res.status === 401 || res.status === 403) {
+        setAuthed(false)
+        setMsg({ type: 'error', text: 'Admin session expired. Please sign in again.' })
       } else {
-        setMsg({ type: 'error', text: 'Invalid admin key or server error.' })
+        const err = await res.json().catch(() => ({}))
+        setMsg({ type: 'error', text: err.error || 'Failed to save configuration.' })
       }
     } catch {
       setMsg({ type: 'error', text: 'Network error. Check server connection.' })
@@ -79,13 +102,13 @@ export default function DocsAdminPage() {
             type="password"
             value={adminKey}
             onChange={(e) => setAdminKey(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && fetchConfig(adminKey)}
+            onKeyDown={(e) => e.key === 'Enter' && handleAdminLogin(adminKey)}
             placeholder="Enter admin key..."
             className="w-full border border-neutral-200 px-3 py-2 text-sm focus:outline-none focus:border-[#006A4E] rounded-none mb-4"
           />
           {msg && <p className="text-xs text-[#C8102E] mb-3 font-mono">{msg.text}</p>}
           <button
-            onClick={() => fetchConfig(adminKey)}
+            onClick={() => handleAdminLogin(adminKey)}
             disabled={loading || !adminKey}
             className="w-full bg-[#006A4E] hover:bg-[#004D38] text-white font-bold text-xs uppercase tracking-wider py-2.5 transition-colors rounded-none disabled:opacity-50"
           >

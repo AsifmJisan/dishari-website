@@ -1,10 +1,17 @@
-import type { RuntimeMessage, StartFillPayload } from '../types/messages'
+import type { RuntimeMessage } from '../types/messages'
+import { validateStartFillPayload } from '../lib/security'
 
-const EXTENSION_VERSION = '0.1.0'
+function getExtensionVersion(): string {
+  try {
+    return chrome.runtime.getManifest().version || '0.2.0'
+  } catch {
+    return '0.2.0'
+  }
+}
 
 function announceReady() {
   window.postMessage(
-    { type: 'DISHARI_EXTENSION_READY', version: EXTENSION_VERSION },
+    { type: 'DISHARI_EXTENSION_READY', version: getExtensionVersion() },
     window.location.origin
   )
 }
@@ -15,7 +22,7 @@ announceReady()
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window) return
   if (event.origin !== window.location.origin) return
-  const data = event.data as { type?: string; payload?: StartFillPayload } | null
+  const data = event.data as { type?: string; payload?: unknown } | null
   if (!data || typeof data.type !== 'string') return
 
   if (data.type === 'DISHARI_PING_EXTENSION') {
@@ -23,11 +30,15 @@ window.addEventListener('message', (event: MessageEvent) => {
     return
   }
 
-  if (data.type === 'DISHARI_START_FILL' && data.payload) {
-    const { serviceSlug, taskId, fillToken } = data.payload
-    if (!serviceSlug || !taskId || !fillToken) {
+  if (data.type === 'DISHARI_START_FILL') {
+    const validated = validateStartFillPayload(data.payload)
+    if (!validated.ok) {
+      const taskId =
+        data.payload && typeof data.payload === 'object' && 'taskId' in data.payload
+          ? String((data.payload as { taskId?: unknown }).taskId || '')
+          : undefined
       window.postMessage(
-        { type: 'DISHARI_FILL_ACK', ok: false, error: 'Missing fill payload fields' },
+        { type: 'DISHARI_FILL_ACK', ok: false, taskId, error: validated.error },
         window.location.origin
       )
       return
@@ -35,19 +46,29 @@ window.addEventListener('message', (event: MessageEvent) => {
 
     const msg: RuntimeMessage = {
       type: 'START_FILL',
-      payload: { serviceSlug, taskId, fillToken },
+      payload: validated.payload,
     }
 
     chrome.runtime.sendMessage(msg, (response) => {
       if (chrome.runtime.lastError) {
         window.postMessage(
-          { type: 'DISHARI_FILL_ACK', ok: false, error: chrome.runtime.lastError.message },
+          {
+            type: 'DISHARI_FILL_ACK',
+            ok: false,
+            taskId: validated.payload.taskId,
+            error: chrome.runtime.lastError.message,
+          },
           window.location.origin
         )
         return
       }
       window.postMessage(
-        { type: 'DISHARI_FILL_ACK', ok: Boolean(response?.ok), taskId },
+        {
+          type: 'DISHARI_FILL_ACK',
+          ok: Boolean(response?.ok),
+          taskId: validated.payload.taskId,
+          error: response?.error,
+        },
         window.location.origin
       )
     })

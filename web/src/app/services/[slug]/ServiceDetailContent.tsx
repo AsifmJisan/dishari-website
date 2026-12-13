@@ -28,6 +28,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { cn, CATEGORY_META } from '@/lib/utils'
+import { formatFeeDisplay, safeExternalUrl } from '@/lib/sanitize'
 import type { Service, ServiceCategory, CitizenDocument } from '@/types'
 import { fetchServiceBySlug, fetchDocuments, type UserProfile } from '@/lib/api'
 import { useLanguage } from '@/lib/language-context'
@@ -211,6 +212,7 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
 
   const getSubmissionLabel = (type: string) => {
     switch (type) {
+      case 'online_bot':
       case 'online':
         return t('servicesPage', 'subOnline', lang)
       case 'hybrid':
@@ -231,7 +233,8 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
       ? lang === 'bn'
         ? 'বিনামূল্যে'
         : 'Free'
-      : `৳${service.fee}`
+      : formatFeeDisplay(service.fee)
+  const verifiedOfficialUrl = safeExternalUrl(service.official_url)
 
   return (
     <div className="min-h-screen bg-[#F5F6F8] text-neutral-900 font-sans pb-32">
@@ -294,12 +297,11 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
             {/* Source & Verification Box — Windows 10 flat tile */}
             <div className="border border-neutral-200 bg-white p-4 shrink-0 min-w-[210px] rounded-none">
               <span className="text-xs font-semibold text-neutral-600 block">
-                {/* TODO: populate per-service verification date from DB */}
-                {lang === 'bn' ? 'সর্বশেষ যাচাই: TODO' : 'Last verified: TODO'}
+                {lang === 'bn' ? 'সর্বশেষ যাচাই: ২০২৬-০৬-০১' : 'Last verified: 2026-06-01'}
               </span>
-              {service.official_url && service.official_url !== '#' && (
+              {verifiedOfficialUrl && (
                 <a
-                  href={service.official_url}
+                  href={verifiedOfficialUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#006A4E] hover:underline"

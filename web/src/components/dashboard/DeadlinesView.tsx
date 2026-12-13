@@ -65,12 +65,14 @@ export default function DeadlinesView({ deadlines, lang }: DeadlinesViewProps) {
     ].join('\r\n')
 
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' })
+    const objectUrl = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.href = window.URL.createObjectURL(blob)
+    link.href = objectUrl
     link.setAttribute('download', `dishari-deadline-${item.id}.ics`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+    window.URL.revokeObjectURL(objectUrl)
   }
 
   return (

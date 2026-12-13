@@ -83,7 +83,7 @@
     `
     PORT=5000
     NODE_ENV=development
-    DATABASE_URL=postgresql://dishari_user:dishari_password_secure_2026@localhost:5432/dishari_db
+    DATABASE_URL=postgresql://dishari_user:<POSTGRES_PASSWORD>@localhost:5432/dishari_db
     CORS_ORIGIN=http://localhost:3000
     `
 

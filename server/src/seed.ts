@@ -2460,85 +2460,89 @@ export async function seedDatabase() {
       reg_no: '1510928374',
     }
 
-    await client.query(
-      `UPDATE users
-       SET profile_data = $1::jsonb || COALESCE(profile_data, '{}'::jsonb)
-       WHERE id = 1`,
-      [JSON.stringify(demoProfile)]
-    )
+    // Optional: enrich profile_data & sample locker documents if user id=1 already exists (never seeds credentials)
+    const userOneCheck = await client.query('SELECT id FROM users WHERE id = 1')
+    if (userOneCheck.rows.length > 0) {
+      await client.query(
+        `UPDATE users
+         SET profile_data = $1::jsonb || COALESCE(profile_data, '{}'::jsonb)
+         WHERE id = 1`,
+        [JSON.stringify(demoProfile)]
+      )
 
-    const existingDocs = await client.query('SELECT COUNT(*) FROM documents WHERE user_id = 1')
-    if (parseInt(existingDocs.rows[0].count, 10) === 0) {
-      const sampleFileBase64 =
-        'data:text/plain;base64,' + Buffer.from('Dishari Verified Demo Document', 'utf8').toString('base64')
-      const demoDocs = [
-        {
-          doc_type: 'nid_front',
-          file_name: 'ahmed-jamil-nid-front.txt',
-          mime_type: 'text/plain',
-          extracted_meta: {
-            doc_title: 'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার - জাতীয় পরিচয়পত্র',
-            full_name_bn: 'আহমেদ জামিল',
-            full_name_en: 'Ahmed Jamil',
-            id_number: '1990269123456',
-            dob: '15/08/1990',
-            blood_group: 'O+',
+      const existingDocs = await client.query('SELECT COUNT(*) FROM documents WHERE user_id = 1')
+      if (parseInt(existingDocs.rows[0].count, 10) === 0) {
+        const sampleFileBase64 =
+          'data:text/plain;base64,' + Buffer.from('Dishari Verified Demo Document', 'utf8').toString('base64')
+        const demoDocs = [
+          {
+            doc_type: 'nid_front',
+            file_name: 'ahmed-jamil-nid-front.txt',
+            mime_type: 'text/plain',
+            extracted_meta: {
+              doc_title: 'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার - জাতীয় পরিচয়পত্র',
+              full_name_bn: 'আহমেদ জামিল',
+              full_name_en: 'Ahmed Jamil',
+              id_number: '1990269123456',
+              dob: '15/08/1990',
+              blood_group: 'O+',
+            },
           },
-        },
-        {
-          doc_type: 'nid_back',
-          file_name: 'ahmed-jamil-nid-back.txt',
-          mime_type: 'text/plain',
-          extracted_meta: {
-            doc_title: 'জাতীয় পরিচয়পত্র (পেছনের পাতা)',
-            address: 'বাড়ি ১২, রোড ৪, ধানমন্ডি, ঢাকা-১২০৫',
-            blood_group: 'O+',
+          {
+            doc_type: 'nid_back',
+            file_name: 'ahmed-jamil-nid-back.txt',
+            mime_type: 'text/plain',
+            extracted_meta: {
+              doc_title: 'জাতীয় পরিচয়পত্র (পেছনের পাতা)',
+              address: 'বাড়ি ১২, রোড ৪, ধানমন্ডি, ঢাকা-১২০৫',
+              blood_group: 'O+',
+            },
           },
-        },
-        {
-          doc_type: 'birth_certificate',
-          file_name: 'hospital-birth-certificate.txt',
-          mime_type: 'text/plain',
-          extracted_meta: {
-            doc_title: 'জন্ম নিবন্ধন / হাসপাতালের জন্ম সনদ',
-            full_name_bn: 'আয়ান আহমেদ',
-            full_name_en: 'Ayan Ahmed',
-            dob: '14/05/2024',
-            gender: 'পুরুষ',
-            father_name: 'আহমেদ জামিল',
-            mother_name: 'তানজিলা রহমান',
-            address: 'বাড়ি ১২, রোড ৪, ধানমন্ডি, ঢাকা-১২০৫',
+          {
+            doc_type: 'birth_certificate',
+            file_name: 'hospital-birth-certificate.txt',
+            mime_type: 'text/plain',
+            extracted_meta: {
+              doc_title: 'জন্ম নিবন্ধন / হাসপাতালের জন্ম সনদ',
+              full_name_bn: 'আয়ান আহমেদ',
+              full_name_en: 'Ayan Ahmed',
+              dob: '14/05/2024',
+              gender: 'পুরুষ',
+              father_name: 'আহমেদ জামিল',
+              mother_name: 'তানজিলা রহমান',
+              address: 'বাড়ি ১২, রোড ৪, ধানমন্ডি, ঢাকা-১২০৫',
+            },
           },
-        },
-        {
-          doc_type: 'educational_transcript',
-          file_name: 'ssc-admit-card-dhaka.txt',
-          mime_type: 'text/plain',
-          extracted_meta: {
-            doc_title: 'মাধ্যমিক স্কুল সার্টিফিকেট (SSC) প্রবেশপত্র',
-            exam_name: 'SSC',
-            roll: '145892',
-            reg_no: '1510928374',
-            board: 'Dhaka',
+          {
+            doc_type: 'educational_transcript',
+            file_name: 'ssc-admit-card-dhaka.txt',
+            mime_type: 'text/plain',
+            extracted_meta: {
+              doc_title: 'মাধ্যমিক স্কুল সার্টিফিকেট (SSC) প্রবেশপত্র',
+              exam_name: 'SSC',
+              roll: '145892',
+              reg_no: '1510928374',
+              board: 'Dhaka',
+            },
           },
-        },
-      ]
+        ]
 
-      for (const doc of demoDocs) {
-        await client.query(
-          `INSERT INTO documents (user_id, doc_type, file_name, file_size, mime_type, file_data, verified, extracted_meta)
-           VALUES (1, $1, $2, $3, $4, $5, true, $6)`,
-          [
-            doc.doc_type,
-            doc.file_name,
-            sampleFileBase64.length,
-            doc.mime_type,
-            sampleFileBase64,
-            JSON.stringify(doc.extracted_meta),
-          ]
-        )
+        for (const doc of demoDocs) {
+          await client.query(
+            `INSERT INTO documents (user_id, doc_type, file_name, file_size, mime_type, file_data, verified, extracted_meta)
+             VALUES (1, $1, $2, $3, $4, $5, true, $6)`,
+            [
+              doc.doc_type,
+              doc.file_name,
+              sampleFileBase64.length,
+              doc.mime_type,
+              sampleFileBase64,
+              JSON.stringify(doc.extracted_meta),
+            ]
+          )
+        }
+        console.log('✅ Seeded sample profile_data and locker documents for existing user id=1!')
       }
-      console.log('✅ Seeded demo citizen profile_data and 4 mock locker documents for user id=1!')
     }
   } catch (err) {
     console.error('❌ Error during seeding:', err)
@@ -2550,6 +2554,12 @@ export async function seedDatabase() {
 
 if (process.argv[1]?.includes('seed')) {
   seedDatabase()
-    .then(() => process.exit(0))
-    .catch(() => process.exit(1))
+    .then(async () => {
+      await pool.end()
+      process.exit(0)
+    })
+    .catch(async () => {
+      await pool.end().catch(() => {})
+      process.exit(1)
+    })
 }

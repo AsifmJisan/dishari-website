@@ -66,12 +66,34 @@ const SESSION_TTL_MS = 10 * 60 * 1000 // 10 minutes
 
 // ─── Helper: Cookie Jar ──────────────────────────────────────────────────────
 
+const FETCH_TIMEOUT_MS = 15_000
+const MAX_LOCAL_SESSIONS = 200
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs: number = FETCH_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(new Error('Upstream portal request timed out')), timeoutMs)
+  if (typeof timer.unref === 'function') timer.unref()
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 function updateCookieJar(cookieJar: Record<string, string>, res: Response): void {
   const raw = res.headers.getSetCookie ? res.headers.getSetCookie() : []
   for (const c of raw) {
     const part = c.split(';')[0].trim()
-    const [k, v] = part.split('=')
-    if (k && v) cookieJar[k] = v
+    const eqIdx = part.indexOf('=')
+    if (eqIdx > 0) {
+      const k = part.slice(0, eqIdx).trim()
+      const v = part.slice(eqIdx + 1).trim()
+      if (k && v) cookieJar[k] = v
+    }
   }
 }
 
@@ -124,9 +146,26 @@ const EXAM_NAME_TO_CODE: Record<string, string> = {
   দাখিল: 'dakhil',
 }
 
-// ─── In-Memory Session Store ──────────────────────────────────────────────────
+// ─── Bounded Session Store (user-scoped, TTL-pruned) ──────────────────────────
 
-const sessionStore = new Map<string, ResultSession>()
+interface OwnedResultSession extends ResultSession {
+  userId: number
+}
+
+const sessionStore = new Map<string, OwnedResultSession>()
+
+function pruneExpiredSessions(now = Date.now()): void {
+  for (const [id, sess] of sessionStore) {
+    if (now - sess.createdAt >= SESSION_TTL_MS) {
+      sessionStore.delete(id)
+    }
+  }
+  while (sessionStore.size >= MAX_LOCAL_SESSIONS) {
+    const oldest = sessionStore.keys().next().value
+    if (oldest === undefined) break
+    sessionStore.delete(oldest)
+  }
+}
 
 function cleanupSession(sessionId: string): void {
   sessionStore.delete(sessionId)
@@ -295,17 +334,21 @@ export function parseAdmitCardFields(ocrResult: ParsedDocumentData): AdmitCardSc
  * retrieves the official CAPTCHA image, and stores session data.
  * Returns sessionId, captchaImage (base64 data URL), and confirmedFields.
  */
-export async function initResultSession(fields: AdmitCardFields): Promise<{
+export async function initResultSession(
+  fields: AdmitCardFields,
+  userId: number
+): Promise<{
   sessionId: string
   captchaImage: string
   confirmedFields: AdmitCardFields
 }> {
+  pruneExpiredSessions()
   const cookieJar: Record<string, string> = {}
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 
   try {
-    // 1. Fetch root page to get initial cookies and challenge token
-    const res1 = await fetch(BASE_URL + '/', {
+    // 1. Fetch root page to establish standard session cookies
+    const res1 = await fetchWithTimeout(BASE_URL + '/', {
       headers: {
         'User-Agent': ua,
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -315,33 +358,15 @@ export async function initResultSession(fields: AdmitCardFields): Promise<{
     updateCookieJar(cookieJar, res1)
     const html1 = await res1.text()
 
-    // 2. Solve cloud challenge token
-    const challengeMatch = html1.match(/var challenge = (\{.*?\});/)
-    if (challengeMatch) {
-      try {
-        const challenge = JSON.parse(challengeMatch[1])
-        const proof = `browser-proof:${challenge.seed}:${challenge.salt}`
-        const hash = createHash('sha256').update(proof).digest('hex')
-        const ans = 'hash:' + hash
-
-        const verifyRes = await fetch(BASE_URL + '/_challenge-verify', {
-          method: 'POST',
-          headers: {
-            'User-Agent': ua,
-            'Content-Type': 'application/json',
-            'Cookie': stringifyCookies(cookieJar),
-            'Referer': BASE_URL + '/_challenge-engine?goto=%2Fv2%2Fhome',
-          },
-          body: JSON.stringify({ token: challenge.token, answer: ans }),
-        })
-        updateCookieJar(cookieJar, verifyRes)
-      } catch (cErr) {
-        console.warn('Challenge verify warning:', cErr)
-      }
+    // Never bypass upstream anti-bot or proof-of-work challenges
+    if (/var challenge\s*=|_challenge-verify/i.test(html1)) {
+      throw new Error(
+        'অফিশিয়াল পোর্টাল অতিরিক্ত যাচাইকরণ (anti-bot challenge) দাবি করছে। অনুগ্রহ করে সরাসরি https://eboardresults.com পোর্টাল ব্যবহার করুন।'
+      )
     }
 
-    // 3. Establish v2 home session
-    const homeRes = await fetch(BASE_URL + '/v2/home', {
+    // 2. Establish v2 home session
+    const homeRes = await fetchWithTimeout(BASE_URL + '/v2/home', {
       headers: {
         'User-Agent': ua,
         'Cookie': stringifyCookies(cookieJar),
@@ -349,8 +374,8 @@ export async function initResultSession(fields: AdmitCardFields): Promise<{
     })
     updateCookieJar(cookieJar, homeRes)
 
-    // 4. Fetch real CAPTCHA image
-    const captchaRes = await fetch(`${BASE_URL}/v2/captcha?_=${Date.now()}`, {
+    // 3. Fetch official CAPTCHA image for human user verification
+    const captchaRes = await fetchWithTimeout(`${BASE_URL}/v2/captcha?_=${Date.now()}`, {
       headers: {
         'User-Agent': ua,
         'Cookie': stringifyCookies(cookieJar),
@@ -368,10 +393,11 @@ export async function initResultSession(fields: AdmitCardFields): Promise<{
     const base64Data = Buffer.from(captchaBuffer).toString('base64')
     const captchaImage = `data:${contentType};base64,${base64Data}`
 
-    // 5. Store session
+    // 4. Store user-scoped session
     const sessionId = randomUUID()
-    const session: ResultSession = {
+    const session: OwnedResultSession = {
       sessionId,
+      userId,
       cookie: stringifyCookies(cookieJar),
       confirmedFields: { ...fields },
       captchaImage,
@@ -379,8 +405,8 @@ export async function initResultSession(fields: AdmitCardFields): Promise<{
     }
     sessionStore.set(sessionId, session)
 
-    // Auto-cleanup after TTL
-    setTimeout(() => cleanupSession(sessionId), SESSION_TTL_MS)
+    const timer = setTimeout(() => cleanupSession(sessionId), SESSION_TTL_MS)
+    if (typeof timer.unref === 'function') timer.unref()
 
     return {
       sessionId,
@@ -389,7 +415,7 @@ export async function initResultSession(fields: AdmitCardFields): Promise<{
     }
   } catch (err: any) {
     throw new Error(
-      `ফলাফল সার্ভারে সংযোগ ব্যর্থ হয়েছে: ${err?.message || err}`
+      `ফলাফল সার্ভারে সংযোগ ব্যর্থ হয়েছে: ${err?.message || 'Unknown error'}`
     )
   }
 }
@@ -397,17 +423,19 @@ export async function initResultSession(fields: AdmitCardFields): Promise<{
 // ─── fetchResultWithCaptcha ───────────────────────────────────────────────────
 
 /**
- * Uses stored session cookie to POST to /v2/getres with CAPTCHA answer,
- * parses the returned JSON, and returns structured HscResultData.
+ * Uses stored user-scoped session cookie to POST to /v2/getres with human CAPTCHA answer,
+ * parses the returned JSON or HTML safely, and returns structured HscResultData.
  */
 export async function fetchResultWithCaptcha(
   sessionId: string,
   captchaAnswer: string,
+  userId: number,
   overrides?: Partial<AdmitCardFields>
 ): Promise<HscResultData> {
+  pruneExpiredSessions()
   const session = sessionStore.get(sessionId)
-  if (!session) {
-    throw new Error('সেশনের মেয়াদ শেষ হয়ে গেছে। অনুগ্রহ করে আবার চেষ্টা করুন।')
+  if (!session || session.userId !== userId) {
+    throw new Error('সেশনের মেয়াদ শেষ হয়ে গেছে বা অনুমতি নেই। অনুগ্রহ করে আবার চেষ্টা করুন।')
   }
 
   const { cookie, confirmedFields } = session
@@ -415,11 +443,11 @@ export async function fetchResultWithCaptcha(
   const roll = (fields.roll || '').trim()
   const registration = (fields.registration || '').trim()
   const examYear = (fields.examYear || '').trim()
-  const board = (fields.board || 'dhaka').trim().toLowerCase()
-  const examType = (fields.examType || 'hsc').trim().toLowerCase()
+  const board = (fields.board || '').trim().toLowerCase()
+  const examType = (fields.examType || '').trim().toLowerCase()
 
   if (!roll || !registration || !examYear || !board || !examType) {
-    throw new Error('রোল, রেজিস্ট্রেশন ও শিক্ষাবোর্ডের তথ্য প্রয়োজন।')
+    throw new Error('রোল, রেজিস্ট্রেশন, সাল ও শিক্ষাবোর্ডের তথ্য প্রয়োজন।')
   }
 
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -436,7 +464,7 @@ export async function fetchResultWithCaptcha(
 
   let postRes: Response
   try {
-    postRes = await fetch(BASE_URL + '/v2/getres', {
+    postRes = await fetchWithTimeout(BASE_URL + '/v2/getres', {
       method: 'POST',
       headers: {
         'User-Agent': ua,
@@ -448,19 +476,19 @@ export async function fetchResultWithCaptcha(
       body: formParams.toString(),
     })
   } catch (err: any) {
-    throw new Error(`ফলাফল সার্ভার থেকে সাড়া পাওয়া যায়নি: ${err?.message || err}`)
+    throw new Error(`ফলাফল সার্ভার থেকে সাড়া পাওয়া যায়নি: ${err?.message || 'Timeout'}`)
   }
 
   if (!postRes.ok) {
     throw new Error(`ফলাফল সার্ভার ত্রুটি: HTTP ${postRes.status}`)
   }
 
+  const rawText = await postRes.text()
   let data: any
   try {
-    data = await postRes.json()
+    data = JSON.parse(rawText)
   } catch {
-    const text = await postRes.text()
-    return parseResultHtml(text, confirmedFields)
+    return parseResultHtml(rawText, fields)
   }
 
   if (data.status === 1 || data.msg?.toLowerCase().includes('captcha')) {
@@ -475,16 +503,15 @@ export async function fetchResultWithCaptcha(
   cleanupSession(sessionId)
 
   const res = data.res
-  console.log('Official government result payload received:', JSON.stringify(res))
 
   // ── 1. Student Identity & Basic Info ──────────────────────────────────────
-  const studentName = String(res.name || res.stud_name || confirmedFields.roll || '').trim()
+  const studentName = String(res.name || res.stud_name || '').trim()
   const rollResult = String(res.roll_no || res.roll || roll).trim()
   const regResult = String(res.regno || res.reg || registration).trim()
   const fatherName = String(res.fname || res.father_name || res.father || '').trim()
   const motherName = String(res.mname || res.mother_name || res.mother || '').trim()
-  const group = String(res.stud_group || res.group || confirmedFields.group || 'Science').trim()
-  const boardName = String(res.board_name || confirmedFields.board || 'Dhaka').trim()
+  const group = String(res.stud_group || res.group || fields.group || '').trim()
+  const boardName = String(res.board_name || board).trim()
 
   // ── 2. Parse Subjects (res.display_details or res.sub_list) ────────────────
   const BOARD_SUBJECT_NAMES: Record<string, string> = {
@@ -670,9 +697,9 @@ export async function fetchResultWithCaptcha(
     grade,
     resultStatus,
     subjects,
-    board: boardName ? (boardName.charAt(0).toUpperCase() + boardName.slice(1)) : 'Dhaka',
-    examYear: confirmedFields.examYear || '2017',
-    examType: (confirmedFields.examType || 'HSC').toUpperCase(),
+    board: boardName ? (boardName.charAt(0).toUpperCase() + boardName.slice(1)) : '',
+    examYear: examYear,
+    examType: examType.toUpperCase(),
   }
 }
 

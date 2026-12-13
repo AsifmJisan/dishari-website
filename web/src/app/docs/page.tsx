@@ -82,15 +82,16 @@ export default function DocsPage() {
   useEffect(() => {
     async function load() {
       try {
-        const [cfgRes, statsRes] = await Promise.all([
-          fetch(`${API_BASE}/docs/config`),
-          fetch(`${API_BASE}/docs/stats`),
-        ])
-        if (cfgRes.ok) setConfig(await cfgRes.json())
-        if (statsRes.ok) setStats(await statsRes.json())
+        const cfgRes = await fetch(`${API_BASE}/docs/config`, { credentials: 'include' })
+        if (cfgRes.ok) {
+          setConfig(await cfgRes.json())
+        } else {
+          // Fail closed when docs config cannot be verified
+          setConfig({ isPublic: false, startDate: '', endDate: '', isAccessible: false, lastUpdated: '' })
+        }
       } catch {
-        // Fallback: show docs as accessible
-        setConfig({ isPublic: true, startDate: '', endDate: '', isAccessible: true, lastUpdated: '' })
+        // Fail closed when backend is unreachable
+        setConfig({ isPublic: false, startDate: '', endDate: '', isAccessible: false, lastUpdated: '' })
       } finally {
         setLoading(false)
       }

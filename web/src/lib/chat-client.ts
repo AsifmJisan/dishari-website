@@ -20,20 +20,13 @@ export interface AskJonobondhuResponse {
   fallbackNote?: string
 }
 
-function getLoggedInUserId(): string | null {
-  if (typeof window === 'undefined') return null
-  try {
-    if (localStorage.getItem('dishari_logged_in') !== 'true') return null
-    const raw = localStorage.getItem('dishari_user')
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (parsed && Number.isInteger(Number(parsed.id)) && Number(parsed.id) > 0) {
-      return String(parsed.id)
-    }
-    return null
-  } catch {
-    return null
+function getCsrfHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (typeof document !== 'undefined') {
+    const match = document.cookie.match(/(?:^|;\s*)dishari_csrf=([^;]+)/)
+    if (match) headers['X-CSRF-Token'] = decodeURIComponent(match[1])
   }
+  return headers
 }
 
 export async function askJonobondhu({
@@ -58,9 +51,7 @@ export async function askJonobondhu({
   const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS)
 
   try {
-    const userId = getLoggedInUserId()
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (userId) headers['x-user-id'] = userId
+    const headers = getCsrfHeaders()
 
     const recentHistory = history
       .filter((m) => !m.id.startsWith('welcome'))
@@ -72,6 +63,7 @@ export async function askJonobondhu({
 
     const res = await fetch(`${API_BASE}/chat/jonobondhu`, {
       method: 'POST',
+      credentials: 'include',
       headers,
       signal: controller.signal,
       body: JSON.stringify({
@@ -132,9 +124,7 @@ export async function askJonobondhuStream(
   const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS)
 
   try {
-    const userId = getLoggedInUserId()
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (userId) headers['x-user-id'] = userId
+    const headers = getCsrfHeaders()
 
     const recentHistory = history
       .filter((m) => !m.id.startsWith('welcome'))
@@ -146,6 +136,7 @@ export async function askJonobondhuStream(
 
     const res = await fetch(`${API_BASE}/chat/jonobondhu/stream`, {
       method: 'POST',
+      credentials: 'include',
       headers,
       signal: controller.signal,
       body: JSON.stringify({

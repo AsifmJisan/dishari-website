@@ -5,13 +5,10 @@ Dishari (দিশারী) Automated Test Runner
 Usage:
     python run_tests.py
     python run_tests.py -v
-    python -m unittest discover tests
-
-Note:
-    This Python test suite is used exclusively for testing, data integrity verification,
-    and QA diagnostics. It is not part of running the Next.js / Express production website.
+    python run_tests.py --strict   # Fails if any live integration tests are skipped/blocked
 """
 
+import os
 import sys
 import time
 import unittest
@@ -21,6 +18,7 @@ from pathlib import Path
 def main():
     root_dir = Path(__file__).resolve().parent
     tests_dir = root_dir / "tests"
+    strict_mode = "--strict" in sys.argv or os.environ.get("CI") == "true"
 
     print("=" * 70)
     print("🇧🇩  Dishari (দিশারী) — Automated QA & Verification Suite")
@@ -38,18 +36,29 @@ def main():
     result = runner.run(suite)
     elapsed = time.time() - start_time
 
+    failed = len(result.failures) + len(result.errors)
+    skipped = len(result.skipped)
+    passed = result.testsRun - failed - skipped
+
     print("\n" + "=" * 70)
-    print(f"🏁  Results: Ran {result.testsRun} test(s) in {elapsed:.3f}s")
-    if result.wasSuccessful():
-        print(f"✅  ALL TESTS PASSED ({result.testsRun}/{result.testsRun})")
-        if result.skipped:
-            print(f"ℹ️   {len(result.skipped)} test(s) skipped (e.g. offline server)")
-        print("=" * 70)
-        sys.exit(0)
-    else:
+    print(
+        f"🏁  Summary ({elapsed:.3f}s): total={result.testsRun} | "
+        f"passed={passed} | failed={failed} | skipped/blocked={skipped}"
+    )
+
+    if failed > 0:
         print(f"❌  FAILURES: {len(result.failures)} | ERRORS: {len(result.errors)}")
         print("=" * 70)
         sys.exit(1)
+
+    if skipped > 0:
+        print(f"⚠️   INCOMPLETE / BLOCKED: {skipped} integration test(s) skipped (live backend unavailable)")
+        print("=" * 70)
+        sys.exit(2 if strict_mode else 0)
+
+    print(f"✅  ALL TESTS PASSED ({passed}/{result.testsRun})")
+    print("=" * 70)
+    sys.exit(0)
 
 
 if __name__ == "__main__":

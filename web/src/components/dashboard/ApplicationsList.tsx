@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ClipboardList, Plus, ExternalLink, Printer, CheckCircle } from 'lucide-react'
 import type { CitizenApplication, FillSessionInfo } from '@/types'
 import { fetchFillSession } from '@/lib/api'
+import { escapeHtml } from '@/lib/sanitize'
 
 const AUTOFILL_STAGES = [
   { key: 'documents_ready', bn: 'কাগজপত্র প্রস্তুত', en: 'Documents ready' },
@@ -60,20 +61,24 @@ export default function ApplicationsList({ applications, lang }: ApplicationsLis
   }, [applications])
 
   const handlePrint = (app: CitizenApplication) => {
-    const printWindow = window.open('', '_blank')
+    const printWindow = window.open('', '_blank', 'noopener,noreferrer')
     if (!printWindow) return
 
-    const dateFormatted = new Date(app.submitted_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US')
+    const dateFormatted = escapeHtml(new Date(app.submitted_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US'))
     const applicant = app.applicant_data || {}
     const attachedDocs = app.documents_attached || ['জাতীয় পরিচয়পত্র', 'পাসপোর্ট সাইজ ছবি']
+    const safeDocketId = escapeHtml(app.docket_id)
+    const safeTitle = escapeHtml(lang === 'bn' ? app.service_name_bn : app.service_name_en)
+    const safePhone = escapeHtml(applicant.phone || '')
+    const safeApplicantName = escapeHtml(applicant.fullName || 'নাগরিক')
+    const safeStatus = escapeHtml(app.status.toUpperCase())
 
     printWindow.document.write(`
       <!DOCTYPE html>
-      <html lang="${lang}">
+      <html lang="${escapeHtml(lang)}">
         <head>
           <meta charset="utf-8">
-          <title>${app.docket_id} - ${lang === 'bn' ? app.service_name_bn : app.service_name_en}</title>
-          <link href="https://fonts.maateen.me/kalpurush/font.css" rel="stylesheet">
+          <title>${safeDocketId} - ${safeTitle}</title>
           <style>
             @page { size: A4; margin: 15mm; }
             body {
@@ -214,11 +219,11 @@ export default function ApplicationsList({ applications, lang }: ApplicationsLis
               </tr>
               <tr>
                 <td class="label">${lang === 'bn' ? 'মোবাইল নম্বর' : 'Phone Number'}:</td>
-                <td>${applicant.phone || '+8801700000000'}</td>
+                <td>${safePhone}</td>
               </tr>
               <tr>
                 <td class="label">${lang === 'bn' ? 'আবেদনের বর্তমান স্থিতি' : 'Application Status'}:</td>
-                <td><span style="color: #006A4E; font-weight: bold;">✓ ${app.status.toUpperCase()} (কার্যপত্র প্রস্তুত)</span></td>
+                <td><span style="color: #006A4E; font-weight: bold;">✓ ${safeStatus} (কার্যপত্র প্রস্তুত)</span></td>
               </tr>
             </table>
 
@@ -236,9 +241,9 @@ export default function ApplicationsList({ applications, lang }: ApplicationsLis
                 ${attachedDocs.map((doc: string, idx: number) => `
                   <tr>
                     <td>${idx + 1}</td>
-                    <td><strong>${doc}</strong></td>
+                    <td><strong>${escapeHtml(doc)}</strong></td>
                     <td>${lang === 'bn' ? 'ডিজিটাল লকার কপি' : 'Digital Vault Copy'}</td>
-                    <td style="color: #006A4E; font-weight: bold;">✓ ${lang === 'bn' ? 'যাচাইকৃত' : 'Verified'}</td>
+                    <td style="color: #006A4E; font-weight: bold;">${lang === 'bn' ? 'সংযুক্ত' : 'Attached'}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -252,7 +257,7 @@ export default function ApplicationsList({ applications, lang }: ApplicationsLis
               <table class="data-table" style="background: #fafafa; border: 1px solid #e4e4e7;">
                 <tr>
                   <td class="label">${lang === 'bn' ? 'কার্যপত্র নম্বর' : 'Docket ID'}:</td>
-                  <td><strong>${app.docket_id}</strong></td>
+                  <td><strong>${safeDocketId}</strong></td>
                 </tr>
                 <tr>
                   <td class="label">${lang === 'bn' ? 'জমাদানের তারিখ' : 'Submission Date'}:</td>
@@ -260,7 +265,7 @@ export default function ApplicationsList({ applications, lang }: ApplicationsLis
                 </tr>
                 <tr>
                   <td class="label">${lang === 'bn' ? 'জমাদানকারী নাগরিক' : 'Applicant'}:</td>
-                  <td>${applicant.fullName || 'নাগরিক'}</td>
+                  <td>${safeApplicantName}</td>
                 </tr>
               </table>
 

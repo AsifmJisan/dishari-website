@@ -34,7 +34,7 @@ class TestHscResultFetcher(unittest.TestCase):
 
     def test_server_routes_registered(self):
         """Verify server/src/index.ts has registered the 3 result fetcher endpoints."""
-        index_file = BASE_DIR / "server" / "src" / "index.ts"
+        index_file = BASE_DIR / "server" / "src" / "app.ts"
         content = index_file.read_text(encoding="utf-8")
 
         self.assertIn("/api/result/scan-admit-card", content)

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ShieldCheck, User, Phone, Mail, MapPin, LogOut, Check } from 'lucide-react'
-import type { UserProfile } from '@/lib/api'
+import { updateUserProfile, type UserProfile } from '@/lib/api'
 
 interface ProfileSettingsProps {
   user: UserProfile
@@ -20,23 +20,31 @@ export default function ProfileSettings({
   onLogout,
 }: ProfileSettingsProps) {
   const [savedSuccess, setSavedSuccess] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const [fullName, setFullName] = useState(user.full_name || '')
   const [district, setDistrict] = useState('ঢাকা (Dhaka)')
   const [occupation, setOccupation] = useState('ব্যবসায়ী / পেশাজীবী')
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    setSaveError(null)
+    setSavedSuccess(false)
+    setSaving(true)
     try {
-      const updated = {
-        ...user,
-        full_name: fullName,
-        district,
-        occupation,
+      const res = await updateUserProfile({ fullName: fullName.trim() })
+      if (!res.success) {
+        setSaveError(res.error || 'Failed to save profile')
+        return
       }
-      localStorage.setItem('dishari_user', JSON.stringify(updated))
+      window.dispatchEvent(new Event('dishari_auth_change'))
       setSavedSuccess(true)
       setTimeout(() => setSavedSuccess(false), 3000)
-    } catch {}
+    } catch {
+      setSaveError('Unable to reach server')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (

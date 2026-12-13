@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import NotificationDropdown from '@/components/layout/NotificationDropdown'
 import { WIN10_INDICATOR_SPRING, WIN10_EASE_ENTRANCE, WIN10_EASE_EXIT } from '@/lib/motion'
+import { fetchCurrentUser, logoutUser } from '@/lib/api'
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
@@ -40,33 +41,46 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  // Check login state
+  // Server-authoritative login state check + event sync
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('dishari_user')
-      if (raw) {
-        setUser(JSON.parse(raw))
-      } else {
-        setUser(null)
-      }
-    } catch {
-      setUser(null)
+    let active = true
+    const syncAuth = async () => {
+      const current = await fetchCurrentUser()
+      if (active) setUser(current)
+    }
+    syncAuth()
+    const onAuthChange = () => {
+      syncAuth()
+    }
+    window.addEventListener('dishari_auth_change', onAuthChange)
+    return () => {
+      active = false
+      window.removeEventListener('dishari_auth_change', onAuthChange)
     }
   }, [pathname])
 
-  // Close mobile drawer & account menu on route change
+  // Close mobile drawer & account menu on route change or Escape
   useEffect(() => {
     setMobileMenuOpen(false)
     setAccountMenuOpen(false)
   }, [pathname])
 
-  const handleLogout = () => {
-    try {
-      localStorage.removeItem('dishari_user')
-      localStorage.removeItem('dishari_logged_in')
-    } catch {}
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAccountMenuOpen(false)
+        setMobileMenuOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const handleLogout = async () => {
+    await logoutUser()
     setUser(null)
     setMobileMenuOpen(false)
+    setAccountMenuOpen(false)
     window.location.href = '/'
   }
 

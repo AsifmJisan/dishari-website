@@ -28,6 +28,7 @@ import {
   Eye,
   RefreshCw
 } from 'lucide-react'
+import { escapeHtml } from '@/lib/sanitize'
 import { useLanguage } from '@/lib/language-context'
 import { t } from '@/lib/translations'
 import { cn, CATEGORY_META } from '@/lib/utils'
@@ -187,21 +188,27 @@ export function PersonalizedFeed({ user }: PersonalizedFeedProps) {
     URL.revokeObjectURL(url)
   }
 
-  // Print application docket
+  // Print application docket (all dynamic values HTML-escaped)
   const handlePrintDocket = (app: CitizenApplication) => {
-    const printWindow = window.open('', '_blank')
+    const printWindow = window.open('', '_blank', 'noopener,noreferrer')
     if (!printWindow) return
 
-    const dateFormatted = new Date(app.submitted_at).toLocaleDateString(isBn ? 'bn-BD' : 'en-US')
+    const dateFormatted = escapeHtml(new Date(app.submitted_at).toLocaleDateString(isBn ? 'bn-BD' : 'en-US'))
     const applicant = app.applicant_data || {}
     const attachedDocs = app.documents_attached || ['জাতীয় পরিচয়পত্র', 'পাসপোর্ট সাইজ ছবি']
+    const safeDocketId = escapeHtml(app.docket_id)
+    const safeServiceName = escapeHtml(isBn ? app.service_name_bn : app.service_name_en)
+    const safeApplicantName = escapeHtml(applicant.fullName || user.full_name)
+    const safePhone = escapeHtml(applicant.phone || user.phone)
+    const safeStatus = escapeHtml(app.status.toUpperCase())
+    const safeDocs = escapeHtml(attachedDocs.join(', '))
 
     printWindow.document.write(`
       <!DOCTYPE html>
-      <html lang="${lang}">
+      <html lang="${escapeHtml(lang)}">
         <head>
           <meta charset="utf-8">
-          <title>${app.docket_id} - ${isBn ? app.service_name_bn : app.service_name_en}</title>
+          <title>${safeDocketId} - ${safeServiceName}</title>
           <style>
             @page { size: A4; margin: 15mm; }
             body { font-family: 'Times New Roman', serif; color: #18181b; padding: 15px; }
@@ -218,20 +225,20 @@ export function PersonalizedFeed({ user }: PersonalizedFeedProps) {
         <body>
           <div class="header">
             <div class="title">গণপ্রজাতন্ত্রী বাংলাদেশ — নাগরিক সেবা আবেদন স্লিপ</div>
-            <div class="docket">ডকেট আইডি: <strong>${app.docket_id}</strong> | তারিখ: ${dateFormatted}</div>
+            <div class="docket">ডকেট আইডি: <strong>${safeDocketId}</strong> | তারিখ: ${dateFormatted}</div>
           </div>
           <div class="section">
             <h3>আবেদন সংক্রান্ত তথ্য</h3>
             <table>
-              <tr><th>সেবার নাম</th><td>${isBn ? app.service_name_bn : app.service_name_en}</td></tr>
-              <tr><th>আবেদনকারীর নাম</th><td>${applicant.fullName || user.full_name}</td></tr>
-              <tr><th>মোবাইল নম্বর</th><td>${applicant.phone || user.phone}</td></tr>
-              <tr><th>স্ট্যাটাস</th><td>${app.status.toUpperCase()}</td></tr>
-              <tr><th>সংযুক্ত নথি</th><td>${attachedDocs.join(', ')}</td></tr>
+              <tr><th>সেবার নাম</th><td>${safeServiceName}</td></tr>
+              <tr><th>আবেদনকারীর নাম</th><td>${safeApplicantName}</td></tr>
+              <tr><th>মোবাইল নম্বর</th><td>${safePhone}</td></tr>
+              <tr><th>স্ট্যাটাস</th><td>${safeStatus}</td></tr>
+              <tr><th>সংযুক্ত নথি</th><td>${safeDocs}</td></tr>
             </table>
           </div>
           <div class="footer">
-            দিশারী নাগরিক ডিজিটাল সহকারী প্ল্যাটফর্ম থেকে সরাসরি মুদ্রিত। ট্র্যাকিং ওয়েবসাইট: https://dishari.gov.bd
+            দিশারী নাগরিক ডিজিটাল সহকারী প্ল্যাটফর্ম থেকে সরাসরি মুদ্রিত।
           </div>
           <script>window.onload = function() { window.print(); };</script>
         </body>
@@ -243,9 +250,8 @@ export function PersonalizedFeed({ user }: PersonalizedFeedProps) {
   // Recommended Priority Services for Citizens
   const priorityServices = useMemo(() => {
     if (!services || services.length === 0) return []
-    // Preferred services based on common citizen administrative milestones
     const prioritySlugs = [
-      'e-passport',
+      'passport',
       'nid-correction',
       'birth-registration',
       'driving-license',

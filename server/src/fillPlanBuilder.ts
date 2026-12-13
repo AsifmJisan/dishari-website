@@ -121,6 +121,8 @@ const BIRTH_REG_REQUIRED_FIELDS: FieldDef[] = [
   { field: 'mother.nationality', labelBn: 'মাতার জাতীয়তা', labelEn: 'Mother Nationality', hint: 'বাংলাদেশী' },
 ]
 
+export const SUPPORTED_AUTOFILL_SERVICES = new Set<string>(['birth-registration'])
+
 export function buildFillPlan(params: {
   serviceSlug: string
   user: UserRow
@@ -130,6 +132,10 @@ export function buildFillPlan(params: {
   secret?: string
 }): FillPlanResponse {
   const { serviceSlug, user, documents, overrides = {}, apiBaseUrl, secret } = params
+
+  if (!SUPPORTED_AUTOFILL_SERVICES.has(serviceSlug)) {
+    throw new Error(`Autofill plan is not supported for service "${serviceSlug}"`)
+  }
 
   const nidFront = documents.find((d) => d.doc_type === 'nid_front')
   const nidBack = documents.find((d) => d.doc_type === 'nid_back')

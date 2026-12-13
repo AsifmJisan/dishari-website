@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Dishari Autofill",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "দিশারী অটো-ফিল — সরকারি ফর্ম পূরণে আপনার স্মার্ট সহকারী",
-  "permissions": ["storage", "sidePanel", "scripting", "activeTab"],
+  "permissions": ["storage", "sidePanel", "alarms", "activeTab"],
   "host_permissions": [
-    "https://*.bdris.gov.bd/*",
+    "https://bdris.gov.bd/*",
     "http://localhost:3000/*",
-    "http://127.0.0.1:3000/*"
+    "http://127.0.0.1:3000/*",
+    "http://localhost:5000/*",
+    "http://127.0.0.1:5000/*"
   ],
   "action": {
     "default_title": "Dishari Autofill"
@@ -28,7 +30,7 @@
     },
     {
       "matches": [
-        "https://*.bdris.gov.bd/*",
+        "https://bdris.gov.bd/*",
         "http://localhost:3000/mock/bdris/*",
         "http://127.0.0.1:3000/mock/bdris/*"
       ],

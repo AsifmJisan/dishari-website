@@ -64,7 +64,7 @@ export async function callGemini(options: GeminiCallOptions): Promise<LlmTurnRes
     throw new Error('Gemini circuit breaker is open')
   }
 
-  const model = options.model ?? process.env.GEMINI_CHAT_MODEL ?? 'gemini-3.5-flash'
+  const model = options.model ?? process.env.GEMINI_CHAT_MODEL ?? 'gemini-2.5-flash'
   const timeoutMs = options.timeoutMs ?? (Number(process.env.AI_CHAT_TIMEOUT_MS) || 12_000)
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
 

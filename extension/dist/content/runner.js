@@ -4425,6 +4425,28 @@
     })
   });
 
+  // src/lib/security.ts
+  var ALLOWED_API_ORIGINS = /* @__PURE__ */ new Set([
+    "http://localhost:5000",
+    "http://127.0.0.1:5000",
+    "https://api.dishari.gov.bd"
+  ]);
+  function validateFileDownloadUrl(rawUrl) {
+    if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
+    try {
+      const parsed = new URL(rawUrl.trim());
+      if (!ALLOWED_API_ORIGINS.has(parsed.origin)) {
+        return null;
+      }
+      if (!parsed.pathname.startsWith("/api/fill-files/")) {
+        return null;
+      }
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  }
+
   // src/lib/fieldFill.ts
   function isTodoSelector(selector) {
     return !selector || selector.trim().toUpperCase().includes("TODO");
@@ -4477,7 +4499,11 @@
   }
   async function fillFileInput(inputEl, fileInfo) {
     try {
-      const res = await fetch(fileInfo.url);
+      const safeUrl = validateFileDownloadUrl(fileInfo.url);
+      if (!safeUrl) {
+        return { ok: false, status: "error", reason: "Disallowed file download URL origin" };
+      }
+      const res = await fetch(safeUrl, { credentials: "omit" });
       if (!res.ok) {
         return { ok: false, status: "error", reason: `File fetch failed (${res.status})` };
       }
@@ -4542,13 +4568,19 @@
     if (!el) {
       return { ok: false, status: "error", reason: "Element not found" };
     }
-    if (spec.type === "checkbox" && el instanceof HTMLInputElement) {
+    if (spec.type === "checkbox") {
+      if (!(el instanceof HTMLInputElement)) {
+        return { ok: false, status: "error", reason: "Expected checkbox input element" };
+      }
       const shouldCheck = strVal === "true" || strVal === "1" || strVal.toLowerCase() === "yes";
       el.checked = shouldCheck;
       el.dispatchEvent(new Event("change", { bubbles: true }));
       return { ok: true, status: "filled" };
     }
-    if (spec.type === "select" && el instanceof HTMLSelectElement) {
+    if (spec.type === "select") {
+      if (!(el instanceof HTMLSelectElement)) {
+        return { ok: false, status: "error", reason: "Expected select element" };
+      }
       const resolved = resolveSelectValue(el, strVal, spec.valueMap);
       if (resolved === null) {
         return { ok: false, status: "error", reason: "Matching select option not found" };
@@ -4556,7 +4588,10 @@
       setNativeValue(el, resolved);
       return { ok: true, status: "filled" };
     }
-    if (spec.type === "date" && el instanceof HTMLInputElement) {
+    if (spec.type === "date") {
+      if (!(el instanceof HTMLInputElement)) {
+        return { ok: false, status: "error", reason: "Expected date input element" };
+      }
       const formatted = formatDateValue(strVal, spec.format ?? (el.type === "date" ? "YYYY-MM-DD" : "DD/MM/YYYY"));
       setNativeValue(el, formatted);
       return { ok: true, status: "filled" };
@@ -4823,6 +4858,7 @@
             filesByKey,
             fieldMap.env
           );
+          let stepHadError = false;
           if (result.ok) {
             stepFilled += 1;
             totalFilled += 1;
@@ -4838,8 +4874,28 @@
               labelBn: field.labelBn,
               labelEn: field.labelEn
             });
+          } else if (result.status === "error") {
+            stepHadError = true;
+            await new Promise((resolve) => {
+              chrome.runtime.sendMessage(
+                {
+                  type: "RUNNER_LOG_EVENT",
+                  entry: {
+                    event: "FIELD_ERROR",
+                    messageBn: `${field.labelBn} \u09AA\u09C2\u09B0\u09A3 \u09AC\u09CD\u09AF\u09B0\u09CD\u09A5 \u09B9\u09AF\u09BC\u09C7\u099B\u09C7 (${result.reason || "\u0985\u099C\u09BE\u09A8\u09BE \u09A4\u09CD\u09B0\u09C1\u099F\u09BF"})\u0964 \u0985\u09A8\u09C1\u0997\u09CD\u09B0\u09B9 \u0995\u09B0\u09C7 \u09A8\u09BF\u099C\u09C7 \u09AF\u09BE\u099A\u09BE\u0987 \u0995\u09B0\u09C1\u09A8\u0964`,
+                    messageEn: `Failed to fill ${field.labelEn}: ${result.reason || "unknown error"}. Please verify manually.`,
+                    level: "error"
+                  },
+                  patch: { status: "error" }
+                },
+                () => resolve()
+              );
+            });
           }
           await sleep(140);
+          if (stepHadError) {
+            return;
+          }
         }
         completedSteps.add(activeStep.id);
         await emitEvent(
@@ -4854,6 +4910,32 @@
             totalFieldCount: totalFields
           }
         );
+        const otpSel = isCheckpointVisible("otp");
+        if (otpSel) {
+          highlightElement(otpSel, "#f59e0b");
+          await emitEvent(
+            { type: "CHECKPOINT_OTP" },
+            {
+              status: "waiting_otp",
+              checkpointMessageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u09AE\u09CB\u09AC\u09BE\u0987\u09B2\u09C7 \u0986\u09B8\u09BE \u0993\u099F\u09BF\u09AA\u09BF (OTP) \u09A8\u09BF\u099C\u09C7 \u09B2\u09BF\u0996\u09C1\u09A8\u0964"
+            }
+          );
+          await sleep(700);
+          continue;
+        }
+        const paymentSel = isCheckpointVisible("payment");
+        if (paymentSel) {
+          highlightElement(paymentSel, "#f59e0b");
+          await emitEvent(
+            { type: "CHECKPOINT_PAYMENT" },
+            {
+              status: "waiting_payment",
+              checkpointMessageBn: "\u09B8\u09B0\u0995\u09BE\u09B0\u09BF \u09AB\u09BF \u09A8\u09BF\u099C\u09C7 \u09AA\u09B0\u09BF\u09B6\u09CB\u09A7 \u0995\u09B0\u09C1\u09A8\u0964"
+            }
+          );
+          await sleep(700);
+          continue;
+        }
         const captchaSel = isCheckpointVisible("captcha");
         if (captchaSel && !announcedCaptcha) {
           announcedCaptcha = true;
