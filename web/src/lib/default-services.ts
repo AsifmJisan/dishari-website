@@ -163,6 +163,8 @@ export const ALL_OFFICIAL_SERVICES: Service[] = [
   },
   {
     slug: 'nid-correction',
+    automation: 'assist',
+    embedPolicy: 'tab_only',
     name_bn: 'জাতীয় পরিচয়পত্র (NID) সংশোধন',
     name_en: 'National ID (NID) Correction',
     category: 'identity',
@@ -243,6 +245,8 @@ export const ALL_OFFICIAL_SERVICES: Service[] = [
   },
   {
     slug: 'birth-registration',
+    automation: 'full',
+    embedPolicy: 'embed_ok',
     name_bn: 'নতুন জন্ম নিবন্ধন আবেদন',
     name_en: 'Birth Registration Application',
     category: 'identity',

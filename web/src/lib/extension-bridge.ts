@@ -38,8 +38,11 @@ export function sendStartFillToExtension(payload: {
   taskId: string
   fillToken: string
   apiBaseUrl?: string
+  mode?: 'embedded' | 'tab'
+  preserveProgress?: boolean
   plan?: {
     values: Record<string, unknown>
+    selected?: string[]
     files: Array<{ key: string; url: string; fileName?: string; mimeType?: string }>
   }
 }): Promise<{ ok: boolean; error?: string }> {

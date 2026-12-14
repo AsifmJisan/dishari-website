@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildFillPlan, transliterateBnToEn } from '../fillPlanBuilder.js'
+import { buildFillPlanForService, getServiceFillDef } from '../services/index.js'
 import { signScopedToken, verifyScopedToken } from '../fillTokens.js'
 
 describe('fillTokens', () => {
@@ -87,5 +88,43 @@ describe('buildFillPlan', () => {
     const en = transliterateBnToEn('কামাল হাসান')
     assert.equal(typeof en, 'string')
     assert.ok(en.length > 0)
+  })
+
+  it('returns null for unknown service slugs and never falls back to birth-registration', () => {
+    assert.equal(getServiceFillDef('unknown-service'), null)
+    const unknownPlan = buildFillPlanForService({
+      serviceSlug: 'unknown-service',
+      user: { id: 1, full_name: 'আয়ান আহমেদ' },
+      documents: [],
+      apiBaseUrl: 'http://localhost:5000',
+      secret: testSecret,
+    })
+    assert.equal(unknownPlan, null)
+  })
+
+  it('builds nid-correction plan with selected items and prefilled current values from scanned NID', () => {
+    const plan = buildFillPlanForService({
+      serviceSlug: 'nid-correction',
+      user: { id: 1, full_name: 'আয়ান আহমেদ' },
+      documents: [
+        {
+          id: 12,
+          user_id: 1,
+          doc_type: 'nid_front',
+          file_name: 'nid.jpg',
+          mime_type: 'image/jpeg',
+          extracted_meta: { name: 'আয়ান আহমেদ', dob: '1995-01-10', blood_group: 'O+' },
+        },
+      ],
+      selected: ['name', 'dob'],
+      overrides: { 'new.nameBn': 'আয়ান আহমেদ চৌধুরী' },
+      apiBaseUrl: 'http://localhost:5000',
+      secret: testSecret,
+    })
+    assert.ok(plan)
+    assert.deepEqual(plan.selected, ['name', 'dob'])
+    assert.equal(plan.values['current.nameBn'], 'আয়ান আহমেদ')
+    assert.equal(plan.values['new.nameBn'], 'আয়ান আহমেদ চৌধুরী')
+    assert.equal(plan.values['current.dob'], '1995-01-10')
   })
 })

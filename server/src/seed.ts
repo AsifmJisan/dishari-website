@@ -164,6 +164,8 @@ export const officialServicesData = [
   },
   {
     slug: 'nid-correction',
+    automation: 'assist' as const,
+    embed_policy: 'tab_only' as const,
     name_bn: 'জাতীয় পরিচয়পত্র (NID) সংশোধন',
     name_en: 'National ID (NID) Correction',
     category: 'identity',
@@ -244,6 +246,8 @@ export const officialServicesData = [
   },
   {
     slug: 'birth-registration',
+    automation: 'full' as const,
+    embed_policy: 'embed_ok' as const,
     name_bn: 'নতুন জন্ম নিবন্ধন আবেদন',
     name_en: 'Birth Registration Application',
     category: 'identity',
@@ -2384,14 +2388,15 @@ export async function seedDatabase() {
   const client = await pool.connect()
   try {
     console.log('🌱 Seeding verified government service data into PostgreSQL...')
-    for (const service of officialServicesData) {
+    for (const service of officialServicesData as Array<Record<string, any>>) {
       await client.query(`
         INSERT INTO services (
           slug, name_bn, name_en, category, department_bn, department_en,
           submission_type, fee, fee_note_bn, processing_time_bn, official_url,
-          apply_location_bn, required_docs, steps, important_notes_bn, common_mistakes_bn
+          apply_location_bn, required_docs, steps, important_notes_bn, common_mistakes_bn,
+          automation, embed_policy, last_verified
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19
         )
         ON CONFLICT (slug) DO UPDATE SET
           name_bn = EXCLUDED.name_bn,
@@ -2408,7 +2413,10 @@ export async function seedDatabase() {
           required_docs = EXCLUDED.required_docs,
           steps = EXCLUDED.steps,
           important_notes_bn = EXCLUDED.important_notes_bn,
-          common_mistakes_bn = EXCLUDED.common_mistakes_bn;
+          common_mistakes_bn = EXCLUDED.common_mistakes_bn,
+          automation = EXCLUDED.automation,
+          embed_policy = EXCLUDED.embed_policy,
+          last_verified = EXCLUDED.last_verified;
       `, [
         service.slug,
         service.name_bn,
@@ -2425,7 +2433,10 @@ export async function seedDatabase() {
         JSON.stringify(service.required_docs),
         JSON.stringify(service.steps),
         JSON.stringify(service.important_notes_bn || []),
-        JSON.stringify(service.common_mistakes_bn || [])
+        JSON.stringify(service.common_mistakes_bn || []),
+        service.automation || 'guide',
+        service.embed_policy || 'embed_ok',
+        service.last_verified || null,
       ])
     }
     console.log(`✅ Successfully seeded ${officialServicesData.length} government services into database!`)

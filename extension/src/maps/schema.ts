@@ -9,6 +9,9 @@ export const FieldSchema = z.object({
   labelEn: z.string(),
   format: z.enum(['YYYY-MM-DD', 'DD/MM/YYYY', 'DD-MM-YYYY']).optional(),
   valueMap: z.record(z.string()).optional(),
+  optionalKey: z.string().optional(),
+  enableSelector: z.string().optional(),
+  liveEnableSelector: z.string().optional(),
 })
 
 export const StepDetectSchema = z.object({
@@ -21,6 +24,12 @@ export const StepDetectSchema = z.object({
 export const StepSchema = z.object({
   id: z.string(),
   stepNumber: z.number().int().positive(),
+  phase: z.enum(['before_form', 'form']).optional(),
+  requiresLogin: z.boolean().optional(),
+  final: z.boolean().optional(),
+  clickSelector: z.string().optional(),
+  liveClickSelector: z.string().optional(),
+  clickTextIncludes: z.string().optional(),
   titleBn: z.string(),
   titleEn: z.string(),
   detect: StepDetectSchema,
@@ -35,7 +44,7 @@ export const StepSchema = z.object({
 })
 
 export const CheckpointSchema = z.object({
-  type: z.enum(['captcha', 'otp', 'payment', 'review_submit']),
+  type: z.enum(['login', 'face_verification', 'captcha', 'otp', 'payment', 'review_submit']),
   detect: z.object({
     selectors: z.array(z.string()).optional(),
     selector: z.string().optional(),
@@ -53,6 +62,7 @@ export const FormFieldMapSchema = z.object({
   }),
   steps: z.array(StepSchema),
   checkpoints: z.array(CheckpointSchema),
+  neverClick: z.array(z.string()).optional(),
   success: z.object({
     detectSelector: z.string(),
     liveDetectSelector: z.string().optional(),

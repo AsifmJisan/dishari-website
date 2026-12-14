@@ -3,6 +3,8 @@ import type { TimelineEntry } from '../types/messages'
 export type NarrationEvent =
   | { type: 'FILLING_FIELD'; labelBn: string; labelEn: string }
   | { type: 'STEP_DONE'; stepNumber: number; filled: number; total: number }
+  | { type: 'CHECKPOINT_LOGIN' }
+  | { type: 'CHECKPOINT_FACE_VERIFICATION' }
   | { type: 'CHECKPOINT_CAPTCHA' }
   | { type: 'CHECKPOINT_OTP' }
   | { type: 'CHECKPOINT_PAYMENT' }
@@ -12,6 +14,8 @@ export type NarrationEvent =
   | { type: 'DONE_TRACKING'; trackingNumber: string }
   | { type: 'SESSION_EXPIRED' }
   | { type: 'TAB_CLOSED' }
+  | { type: 'BLOCKED_CLICK'; reasonCode: string }
+  | { type: 'ERROR_OCCURRED'; messageBn: string; messageEn?: string }
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯']
 
@@ -54,6 +58,21 @@ export function narrateEvent(event: NarrationEvent): Omit<TimelineEntry, 'id' | 
         level: 'success',
       }
     }
+    case 'CHECKPOINT_LOGIN':
+      return {
+        event: event.type,
+        messageBn:
+          'আপনার কাজ: নির্বাচন কমিশনের সাইটে লগইন করুন (এনআইডি, জন্ম তারিখ, পাসওয়ার্ড, ওটিপি ও ফেস ভেরিফিকেশন)। শেষ হলে আমি নিজেই চালিয়ে যাব।',
+        messageEn: 'Your turn: Please log in on the EC portal. I will resume automatically once logged in.',
+        level: 'warning',
+      }
+    case 'CHECKPOINT_FACE_VERIFICATION':
+      return {
+        event: event.type,
+        messageBn: 'আপনার কাজ: NID Wallet অ্যাপে ফেস ভেরিফিকেশন সম্পন্ন করুন। শেষ হলে আমি নিজেই চালিয়ে যাব।',
+        messageEn: 'Your turn: Please complete NID Wallet face verification. I will resume automatically.',
+        level: 'warning',
+      }
     case 'CHECKPOINT_CAPTCHA':
       return {
         event: event.type,
@@ -117,6 +136,20 @@ export function narrateEvent(event: NarrationEvent): Omit<TimelineEntry, 'id' | 
         event: event.type,
         messageBn: 'সরকারি পোর্টালের ট্যাব বন্ধ হয়ে গেছে, অটো-ফিল থামানো হয়েছে।',
         messageEn: 'Portal tab was closed; autofill stopped safely.',
+        level: 'error',
+      }
+    case 'BLOCKED_CLICK':
+      return {
+        event: event.type,
+        messageBn: `নিরাপত্তার কারণে স্বয়ংক্রিয় ক্লিক থামানো হয়েছে (${event.reasonCode})।`,
+        messageEn: `Blocked unsafe click (${event.reasonCode}).`,
+        level: 'warning',
+      }
+    case 'ERROR_OCCURRED':
+      return {
+        event: event.type,
+        messageBn: event.messageBn,
+        messageEn: event.messageEn || 'An error occurred during autofill.',
         level: 'error',
       }
   }

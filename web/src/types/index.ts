@@ -4,6 +4,10 @@ export type CopyType = 'original' | 'photocopy' | 'online' | 'online_print' | 'b
 
 export type SubmissionType = 'online_bot' | 'pdf_only' | 'hybrid'
 
+export type AutomationMode = 'full' | 'assist' | 'guide'
+
+export type EmbedPolicy = 'embed_ok' | 'tab_only'
+
 export type ServiceCategory =
   | 'identity'
   | 'education'
@@ -45,6 +49,11 @@ export interface Service {
   steps: ServiceStep[]
   important_notes_bn?: string[]
   common_mistakes_bn?: string[]
+  automation?: AutomationMode
+  embedPolicy?: EmbedPolicy
+  embed_policy?: EmbedPolicy
+  lastVerified?: string | null
+  last_verified?: string | null
 }
 
 export interface Category {
@@ -127,6 +136,7 @@ export interface FillPlanFileItem {
 export interface FillPlan {
   serviceSlug: string
   values: Record<string, string>
+  selected?: string[]
   files: FillPlanFileItem[]
   missing: FillPlanMissingItem[]
   suggested: FillPlanSuggestedItem[]

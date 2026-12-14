@@ -198,7 +198,11 @@ export const translations = {
       bn: 'সতর্কতা: শুধুমাত্র সরকারি (.gov.bd) ডোমেইনের পোর্টালে আপনার ব্যক্তিগত তথ্য বা ফি প্রদান করুন। কোনো ভুয়া বা দালাল চক্রের ফাঁদে পা দেবেন না।',
       en: 'Caution: Only submit personal information and payments on official government (.gov.bd) portals. Never trust unverified third parties.',
     },
-    applyBtn: { bn: 'আবেদন শুরু করুন (অটোমেশন গাইড)', en: 'Start Application (Automation Guide)' },
+    applyBtn: { bn: 'আবেদন শুরু করুন', en: 'Start Application' },
+    applySubline: {
+      bn: 'আমি ফর্ম পূরণ করে দেব। লগইন, ওটিপি, ফেস ভেরিফিকেশন আর ফি আপনি নিজে করবেন।',
+      en: "I'll fill the form. You'll handle login, OTP, face verification, and payment.",
+    },
     applyNotice: {
       bn: 'আবেদন প্রক্রিয়া শুরু করতে আপনার নথিপত্র যাচাই করা হবে',
       en: 'Your documents will be verified to initiate the application process',

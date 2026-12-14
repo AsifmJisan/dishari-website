@@ -22,7 +22,7 @@
         titleEn: "Delivery Address & Office",
         detect: {
           selector: "#step-office.active",
-          liveSelector: "TODO_SELECTOR",
+          liveSelector: "#signup-step-1.active",
           textIncludes: "\u09A8\u09BF\u09AC\u09A8\u09CD\u09A7\u09A8 \u0995\u09BE\u09B0\u09CD\u09AF\u09BE\u09B2\u09AF\u09BC"
         },
         fields: [
@@ -89,7 +89,7 @@
         ],
         next: {
           selector: "#btnNextStep1",
-          liveSelector: "TODO_SELECTOR",
+          liveSelector: "#brOfficeSelectionNextBtn",
           autoClick: true
         }
       },
@@ -322,10 +322,222 @@
         }
       }
     ],
+    neverClick: ["#btnFinalSubmit", "button[type='submit']", "input[type='submit']"],
     success: {
       detectSelector: "#step-confirmation.active #trackingNumber",
       liveDetectSelector: "TODO_SELECTOR",
       trackingRegex: "BDRIS-\\d{4}-\\d{6}"
+    }
+  };
+
+  // src/maps/nid-correction.json
+  var nid_correction_default = {
+    service: "nid-correction",
+    env: "mock",
+    entryUrls: {
+      mock: "http://localhost:3000/mock/nid/index.html",
+      live: "https://services.nidw.gov.bd"
+    },
+    steps: [
+      {
+        id: "dashboard",
+        stepNumber: 1,
+        phase: "before_form",
+        requiresLogin: true,
+        titleBn: "\u09A1\u09CD\u09AF\u09BE\u09B6\u09AC\u09CB\u09B0\u09CD\u09A1 \u09A5\u09C7\u0995\u09C7 \u09B8\u0982\u09B6\u09CB\u09A7\u09A8 \u09AB\u09B0\u09CD\u09AE",
+        titleEn: "Navigate to Correction Form",
+        detect: {
+          selector: "#nid-dashboard",
+          liveSelector: "TODO_SELECTOR"
+        },
+        clickSelector: "#btn-go-correction",
+        liveClickSelector: "TODO_SELECTOR",
+        clickTextIncludes: "\u09A4\u09A5\u09CD\u09AF \u09B8\u0982\u09B6\u09CB\u09A7\u09A8",
+        fields: []
+      },
+      {
+        id: "correction",
+        stepNumber: 2,
+        phase: "form",
+        requiresLogin: true,
+        titleBn: "\u09A4\u09A5\u09CD\u09AF \u09B8\u0982\u09B6\u09CB\u09A7\u09A8",
+        titleEn: "Edit Information",
+        detect: {
+          selector: "#nid-correction-form",
+          liveSelector: "TODO_SELECTOR",
+          textIncludes: "\u09A4\u09A5\u09CD\u09AF \u09B8\u0982\u09B6\u09CB\u09A7\u09A8"
+        },
+        fields: [
+          {
+            from: "new.nameBn",
+            optionalKey: "name",
+            enableSelector: "#chk-name",
+            liveEnableSelector: "TODO_SELECTOR",
+            selector: "#newNameBn",
+            liveSelector: "TODO_SELECTOR",
+            type: "text",
+            labelBn: "\u09A8\u09A4\u09C1\u09A8 \u09A8\u09BE\u09AE (\u09AC\u09BE\u0982\u09B2\u09BE\u09AF\u09BC)",
+            labelEn: "New Name (Bangla)"
+          },
+          {
+            from: "new.nameEn",
+            optionalKey: "name",
+            enableSelector: "#chk-name",
+            liveEnableSelector: "TODO_SELECTOR",
+            selector: "#newNameEn",
+            liveSelector: "TODO_SELECTOR",
+            type: "text",
+            labelBn: "\u09A8\u09A4\u09C1\u09A8 \u09A8\u09BE\u09AE (\u0987\u0982\u09B0\u09C7\u099C\u09BF\u09A4\u09C7)",
+            labelEn: "New Name (English)"
+          },
+          {
+            from: "new.fatherName",
+            optionalKey: "father_name",
+            enableSelector: "#chk-father_name",
+            liveEnableSelector: "TODO_SELECTOR",
+            selector: "#newFatherName",
+            liveSelector: "TODO_SELECTOR",
+            type: "text",
+            labelBn: "\u09AA\u09BF\u09A4\u09BE\u09B0 \u09B8\u09A0\u09BF\u0995 \u09A8\u09BE\u09AE",
+            labelEn: "Correct Father's Name"
+          },
+          {
+            from: "new.motherName",
+            optionalKey: "mother_name",
+            enableSelector: "#chk-mother_name",
+            liveEnableSelector: "TODO_SELECTOR",
+            selector: "#newMotherName",
+            liveSelector: "TODO_SELECTOR",
+            type: "text",
+            labelBn: "\u09AE\u09BE\u09A4\u09BE\u09B0 \u09B8\u09A0\u09BF\u0995 \u09A8\u09BE\u09AE",
+            labelEn: "Correct Mother's Name"
+          },
+          {
+            from: "new.dob",
+            optionalKey: "dob",
+            enableSelector: "#chk-dob",
+            liveEnableSelector: "TODO_SELECTOR",
+            selector: "#newDob",
+            liveSelector: "TODO_SELECTOR",
+            type: "date",
+            labelBn: "\u09B8\u09A0\u09BF\u0995 \u099C\u09A8\u09CD\u09AE \u09A4\u09BE\u09B0\u09BF\u0996",
+            labelEn: "Correct Date of Birth",
+            format: "YYYY-MM-DD"
+          },
+          {
+            from: "new.bloodGroup",
+            optionalKey: "blood_group",
+            enableSelector: "#chk-blood_group",
+            liveEnableSelector: "TODO_SELECTOR",
+            selector: "#newBloodGroup",
+            liveSelector: "TODO_SELECTOR",
+            type: "select",
+            labelBn: "\u09B8\u09A0\u09BF\u0995 \u09B0\u0995\u09CD\u09A4\u09C7\u09B0 \u0997\u09CD\u09B0\u09C1\u09AA",
+            labelEn: "Correct Blood Group"
+          },
+          {
+            from: "new.address",
+            optionalKey: "address",
+            enableSelector: "#chk-address",
+            liveEnableSelector: "TODO_SELECTOR",
+            selector: "#newAddress",
+            liveSelector: "TODO_SELECTOR",
+            type: "textarea",
+            labelBn: "\u09A8\u09A4\u09C1\u09A8 \u09A0\u09BF\u0995\u09BE\u09A8\u09BE",
+            labelEn: "New Address"
+          }
+        ],
+        next: {
+          selector: "#btn-next-docs",
+          liveSelector: "TODO_SELECTOR",
+          autoClick: true
+        }
+      },
+      {
+        id: "documents",
+        stepNumber: 3,
+        phase: "form",
+        requiresLogin: true,
+        titleBn: "\u0995\u09BE\u0997\u099C\u09AA\u09A4\u09CD\u09B0 \u0986\u09AA\u09B2\u09CB\u09A1",
+        titleEn: "Upload Documents",
+        detect: {
+          selector: "#nid-documents-step",
+          liveSelector: "TODO_SELECTOR"
+        },
+        fields: [
+          {
+            from: "documents.supporting_doc",
+            selector: "#supportingDocFile",
+            liveSelector: "TODO_SELECTOR",
+            type: "file",
+            labelBn: "\u09B8\u09B9\u09BE\u09AF\u09BC\u0995 \u09AA\u09CD\u09B0\u09AE\u09BE\u09A3\u09AA\u09A4\u09CD\u09B0",
+            labelEn: "Supporting Document"
+          }
+        ],
+        next: {
+          selector: "#btn-next-fee",
+          liveSelector: "TODO_SELECTOR",
+          autoClick: true
+        }
+      },
+      {
+        id: "review",
+        stepNumber: 4,
+        phase: "form",
+        requiresLogin: true,
+        final: true,
+        titleBn: "\u09AB\u09BF \u0993 \u099A\u09C2\u09A1\u09BC\u09BE\u09A8\u09CD\u09A4 \u09AA\u09B0\u09CD\u09AF\u09BE\u09B2\u09CB\u099A\u09A8\u09BE",
+        titleEn: "Fee & Review",
+        detect: {
+          selector: "#nid-review-step",
+          liveSelector: "TODO_SELECTOR"
+        },
+        fields: []
+      }
+    ],
+    checkpoints: [
+      {
+        type: "login",
+        detect: {
+          selector: "#nid-login-form",
+          liveSelector: "TODO_SELECTOR"
+        }
+      },
+      {
+        type: "otp",
+        detect: {
+          selector: "#nid-otp-form",
+          liveSelector: "TODO_SELECTOR"
+        }
+      },
+      {
+        type: "face_verification",
+        detect: {
+          selector: "#nid-face-verify",
+          liveSelector: "TODO_SELECTOR",
+          textIncludes: "NID Wallet"
+        }
+      },
+      {
+        type: "payment",
+        detect: {
+          selector: "#nid-fee-step",
+          liveSelector: "TODO_SELECTOR"
+        }
+      },
+      {
+        type: "review_submit",
+        detect: {
+          selector: "#btn-final-submit",
+          liveSelector: "TODO_SELECTOR"
+        }
+      }
+    ],
+    neverClick: ["#btn-final-submit", "#btn-pay-fee", "button[type='submit']", "input[type='submit']"],
+    success: {
+      detectSelector: "#nid-confirmation",
+      liveDetectSelector: "TODO_SELECTOR",
+      trackingRegex: "NID-[0-9]{4}-[0-9]{4,8}"
     }
   };
 
@@ -4379,7 +4591,10 @@
     labelBn: external_exports.string(),
     labelEn: external_exports.string(),
     format: external_exports.enum(["YYYY-MM-DD", "DD/MM/YYYY", "DD-MM-YYYY"]).optional(),
-    valueMap: external_exports.record(external_exports.string()).optional()
+    valueMap: external_exports.record(external_exports.string()).optional(),
+    optionalKey: external_exports.string().optional(),
+    enableSelector: external_exports.string().optional(),
+    liveEnableSelector: external_exports.string().optional()
   });
   var StepDetectSchema = external_exports.object({
     urlIncludes: external_exports.string().optional(),
@@ -4390,6 +4605,12 @@
   var StepSchema = external_exports.object({
     id: external_exports.string(),
     stepNumber: external_exports.number().int().positive(),
+    phase: external_exports.enum(["before_form", "form"]).optional(),
+    requiresLogin: external_exports.boolean().optional(),
+    final: external_exports.boolean().optional(),
+    clickSelector: external_exports.string().optional(),
+    liveClickSelector: external_exports.string().optional(),
+    clickTextIncludes: external_exports.string().optional(),
     titleBn: external_exports.string(),
     titleEn: external_exports.string(),
     detect: StepDetectSchema,
@@ -4401,7 +4622,7 @@
     }).optional()
   });
   var CheckpointSchema = external_exports.object({
-    type: external_exports.enum(["captcha", "otp", "payment", "review_submit"]),
+    type: external_exports.enum(["login", "face_verification", "captcha", "otp", "payment", "review_submit"]),
     detect: external_exports.object({
       selectors: external_exports.array(external_exports.string()).optional(),
       selector: external_exports.string().optional(),
@@ -4418,6 +4639,7 @@
     }),
     steps: external_exports.array(StepSchema),
     checkpoints: external_exports.array(CheckpointSchema),
+    neverClick: external_exports.array(external_exports.string()).optional(),
     success: external_exports.object({
       detectSelector: external_exports.string(),
       liveDetectSelector: external_exports.string().optional(),
@@ -4425,26 +4647,71 @@
     })
   });
 
-  // src/lib/security.ts
-  var ALLOWED_API_ORIGINS = /* @__PURE__ */ new Set([
-    "http://localhost:5000",
-    "http://127.0.0.1:5000",
-    "https://api.dishari.gov.bd"
-  ]);
-  function validateFileDownloadUrl(rawUrl) {
-    if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
-    try {
-      const parsed = new URL(rawUrl.trim());
-      if (!ALLOWED_API_ORIGINS.has(parsed.origin)) {
-        return null;
-      }
-      if (!parsed.pathname.startsWith("/api/fill-files/")) {
-        return null;
-      }
-      return parsed.toString();
-    } catch {
-      return null;
+  // src/maps/index.ts
+  var MAPS = {
+    "birth-registration": FormFieldMapSchema.parse(birth_registration_default),
+    "nid-correction": FormFieldMapSchema.parse(nid_correction_default)
+  };
+  function getMap(slug) {
+    if (!slug) return null;
+    return MAPS[slug] ?? null;
+  }
+
+  // src/lib/normalize.ts
+  var BN_DIGITS = "\u09E6\u09E7\u09E8\u09E9\u09EA\u09EB\u09EC\u09ED\u09EE\u09EF";
+  function normalizeMatchText(str) {
+    if (!str) return "";
+    return str.normalize("NFC").replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\u09AF\u09BC/g, "\u09DF").replace(/\u09A1\u09BC/g, "\u09DC").replace(/\u09A2\u09BC/g, "\u09DD").replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d))).toLowerCase().replace(/[\u0964.,!?;:'"()[\]{}/\\_\-=+*&^%$#@~`|]/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  // src/lib/safeClick.ts
+  var FORBIDDEN_CLICK_RE = /জমা|সাবমিট|submit|confirm|নিশ্চিত|আবেদন করুন|pay|পেমেন্ট|ফি পরিশোধ|verify|যাচাই|otp|ওটিপি/i;
+  var lastExtensionClickAt = 0;
+  function wasRecentExtensionClick(windowMs = 400) {
+    return Date.now() - lastExtensionClickAt <= windowMs;
+  }
+  function isForbiddenElement(el, opts) {
+    const text = (el.textContent || "").trim();
+    const value = el.getAttribute("value") || "";
+    const id = el.id || "";
+    const name = el.getAttribute("name") || "";
+    const cls = typeof el.className === "string" ? el.className : "";
+    if ([text, value, id, name, cls].some((s) => FORBIDDEN_CLICK_RE.test(s))) {
+      return "forbidden_label_or_attr";
     }
+    if (opts?.neverClickSelectors) {
+      for (const sel of opts.neverClickSelectors) {
+        if (!sel || sel === "TODO_SELECTOR") continue;
+        try {
+          if (el.matches(sel)) return "never_click_selector";
+        } catch {
+        }
+      }
+    }
+    if (opts?.stepIsFinal && el.matches('button[type="submit"], input[type="submit"]')) {
+      return "final_step_blocked";
+    }
+    return null;
+  }
+  function safeClick(el, intent, opts) {
+    if (!(el instanceof HTMLElement)) {
+      return { ok: false, reasonCode: "not_an_element" };
+    }
+    const forbidden = isForbiddenElement(el, opts);
+    if (forbidden) {
+      return { ok: false, reasonCode: forbidden };
+    }
+    if (intent === "next") {
+      if (opts?.stepIsFinal) {
+        return { ok: false, reasonCode: "final_step_blocked" };
+      }
+      if (!opts?.isMarkedNext || opts?.stepRequiredComplete === false) {
+        return { ok: false, reasonCode: "next_not_allowed" };
+      }
+    }
+    lastExtensionClickAt = Date.now();
+    el.click();
+    return { ok: true };
   }
 
   // src/lib/fieldFill.ts
@@ -4484,47 +4751,130 @@
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
-  function resolveSelectValue(selectEl, rawValue, valueMap) {
-    const mapped = valueMap?.[rawValue] ?? valueMap?.[rawValue.trim()] ?? rawValue;
-    const options = Array.from(selectEl.options);
-    const byValue = options.find((opt) => opt.value === mapped);
-    if (byValue) return byValue.value;
-    const needle = mapped.trim().toLowerCase();
-    const rawNeedle = rawValue.trim().toLowerCase();
-    const byText = options.find((opt) => {
-      const text = opt.text.trim().toLowerCase();
-      return text === needle || text === rawNeedle || text.includes(needle) || text.includes(rawNeedle);
+  function resolveSelectValue(selectEl, rawValue, valueMap, env = "mock") {
+    const mapped = env === "mock" ? valueMap?.[rawValue] ?? valueMap?.[rawValue.trim()] ?? rawValue : rawValue;
+    const options = Array.from(selectEl.options).filter((o) => !o.disabled);
+    const byValue = options.find((opt) => opt.value === mapped && opt.value !== "");
+    if (byValue) return { status: "matched", value: byValue.value };
+    const needles = Array.from(new Set([normalizeMatchText(mapped), normalizeMatchText(rawValue)].filter(Boolean)));
+    if (needles.length === 0) return { status: "not_found" };
+    const exactMatches = options.filter((opt) => {
+      const normOpt = normalizeMatchText(opt.text);
+      return normOpt && needles.includes(normOpt);
     });
-    return byText ? byText.value : null;
+    if (exactMatches.length === 1) return { status: "matched", value: exactMatches[0].value };
+    if (exactMatches.length > 1) {
+      return { status: "ambiguous", candidates: exactMatches.map((o) => o.text.trim()) };
+    }
+    const partialMatches = options.filter((opt) => {
+      const normOpt = normalizeMatchText(opt.text);
+      if (!normOpt || opt.value === "") return false;
+      return needles.some((n) => normOpt.includes(n) || n.includes(normOpt));
+    });
+    if (partialMatches.length === 1) return { status: "matched", value: partialMatches[0].value };
+    if (partialMatches.length > 1) {
+      return { status: "ambiguous", candidates: partialMatches.map((o) => o.text.trim()) };
+    }
+    return { status: "not_found" };
   }
-  async function fillFileInput(inputEl, fileInfo) {
+  function waitForSelectOptions(selectEl, timeoutMs = 8e3) {
+    const hasRealOptions = () => Array.from(selectEl.options).some((o) => o.value !== "" && !o.disabled);
+    if (hasRealOptions()) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        observer.disconnect();
+        clearTimeout(timer);
+        resolve(ok);
+      };
+      const observer = new MutationObserver(() => {
+        if (hasRealOptions()) done(true);
+      });
+      observer.observe(selectEl, { childList: true, subtree: true });
+      const timer = setTimeout(() => done(hasRealOptions()), timeoutMs);
+    });
+  }
+  function getControlLabelText(el) {
+    const id = el.id;
+    if (id) {
+      const escapedId = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id.replace(/([^\w-])/g, "\\$1");
+      const lbl = document.querySelector(`label[for="${escapedId}"]`);
+      if (lbl) return (lbl.textContent || "").trim();
+    }
+    const parentLabel = el.closest("label");
+    if (parentLabel) return (parentLabel.textContent || "").trim();
+    return el.getAttribute("aria-label") || "";
+  }
+  function fileMatchesAccept(fileName, mimeType, acceptAttr) {
+    if (!acceptAttr.trim()) return true;
+    const tokens = acceptAttr.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
+    const lowerName = fileName.toLowerCase();
+    const lowerMime = mimeType.toLowerCase();
+    return tokens.some((tok) => {
+      if (tok.startsWith(".")) return lowerName.endsWith(tok);
+      if (tok.endsWith("/*")) return lowerMime.startsWith(tok.slice(0, -1));
+      return lowerMime === tok;
+    });
+  }
+  async function fillFileInput(inputEl, fileInfo, fetchFileBytes) {
     try {
-      const safeUrl = validateFileDownloadUrl(fileInfo.url);
-      if (!safeUrl) {
-        return { ok: false, status: "error", reason: "Disallowed file download URL origin" };
+      let bytes;
+      let detectedMime = fileInfo.mimeType || "application/octet-stream";
+      if (fetchFileBytes) {
+        const fetched = await fetchFileBytes(fileInfo.url);
+        if (!fetched.ok || !fetched.bytes) {
+          return {
+            ok: false,
+            status: "error",
+            reasonCode: "file_fetch_failed",
+            reason: fetched.error || "File fetch failed in background"
+          };
+        }
+        bytes = fetched.bytes;
+        if (fetched.mimeType) detectedMime = fetched.mimeType;
+      } else {
+        const res = await fetch(fileInfo.url);
+        if (!res.ok) {
+          return { ok: false, status: "error", reasonCode: "file_fetch_failed", reason: `File fetch failed (${res.status})` };
+        }
+        const buf = await res.arrayBuffer();
+        bytes = new Uint8Array(buf);
+        if (!fileInfo.mimeType && res.headers.get("content-type")) {
+          detectedMime = res.headers.get("content-type");
+        }
       }
-      const res = await fetch(safeUrl, { credentials: "omit" });
-      if (!res.ok) {
-        return { ok: false, status: "error", reason: `File fetch failed (${res.status})` };
-      }
-      const blob = await res.blob();
       const fileName = fileInfo.fileName || `${fileInfo.key}.png`;
-      const mimeType = fileInfo.mimeType || blob.type || "application/octet-stream";
-      const file = new File([blob], fileName, { type: mimeType });
+      const accept = inputEl.getAttribute("accept") || "";
+      if (accept && !fileMatchesAccept(fileName, detectedMime, accept)) {
+        return { ok: false, status: "error", reasonCode: "file_rejected", reason: "File type does not match accept" };
+      }
+      const maxBytesAttr = inputEl.getAttribute("data-max-bytes") || inputEl.getAttribute("max");
+      const maxBytes = maxBytesAttr ? Number(maxBytesAttr) : 0;
+      if (Number.isFinite(maxBytes) && maxBytes > 0 && bytes.byteLength > maxBytes) {
+        return { ok: false, status: "error", reasonCode: "file_rejected", reason: "File exceeds max size" };
+      }
+      const blobPart = new Uint8Array(bytes).buffer;
+      const file = new File([blobPart], fileName, { type: detectedMime });
       const dt = new DataTransfer();
       dt.items.add(file);
       inputEl.files = dt.files;
       inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+      if (!inputEl.files || inputEl.files.length === 0) {
+        return { ok: false, status: "error", reasonCode: "not_filled_after_set", reason: "File input did not accept file" };
+      }
       return { ok: true, status: "filled" };
     } catch (err) {
       return {
         ok: false,
         status: "error",
+        reasonCode: "file_fetch_failed",
         reason: err instanceof Error ? err.message : "File upload failed"
       };
     }
   }
-  async function fillField(spec, rawValue, filesByKey = {}, env = "mock") {
+  async function fillField(spec, rawValue, filesByKey = {}, env = "mock", options) {
     if (isTodoSelector(spec.selector)) {
       return {
         ok: false,
@@ -4539,9 +4889,12 @@
       }
       const el2 = document.querySelector(spec.selector);
       if (!(el2 instanceof HTMLInputElement)) {
-        return { ok: false, status: "error", reason: "File input element not found" };
+        return { ok: false, status: "error", reasonCode: "element_not_found", reason: "File input element not found" };
       }
-      return fillFileInput(el2, fileInfo);
+      if (el2.files && el2.files.length > 0 && !options?.forceRefill) {
+        return { ok: true, status: "filled" };
+      }
+      return fillFileInput(el2, fileInfo, options?.fetchFileBytes);
     }
     if (rawValue === void 0 || rawValue === null || String(rawValue).trim() === "") {
       return { ok: false, status: "skipped_missing", reason: "Missing value" };
@@ -4550,63 +4903,127 @@
     if (spec.type === "radio") {
       const radios = Array.from(document.querySelectorAll(spec.selector));
       if (radios.length === 0) {
-        return { ok: false, status: "error", reason: "Radio group not found" };
+        return { ok: false, status: "error", reasonCode: "element_not_found", reason: "Radio group not found" };
       }
-      const mapped = spec.valueMap?.[strVal] ?? strVal;
-      const target = radios.find(
-        (r) => r.value === mapped || r.value.toLowerCase() === mapped.toLowerCase()
-      );
+      const mapped = env === "mock" ? spec.valueMap?.[strVal] ?? strVal : strVal;
+      const normNeedles = [normalizeMatchText(mapped), normalizeMatchText(strVal)].filter(Boolean);
+      const target = radios.find((r) => {
+        if (r.value === mapped || r.value.toLowerCase() === mapped.toLowerCase()) return true;
+        const lbl = normalizeMatchText(getControlLabelText(r));
+        return lbl && normNeedles.includes(lbl);
+      });
       if (!target) {
-        return { ok: false, status: "error", reason: "Matching radio option not found" };
+        return { ok: false, status: "error", reasonCode: "option_not_found", reason: "Matching radio option not found" };
       }
-      target.checked = true;
-      target.dispatchEvent(new Event("change", { bubbles: true }));
-      target.dispatchEvent(new Event("click", { bubbles: true }));
+      const alreadyChecked = radios.find((r) => r.checked);
+      if (alreadyChecked === target) return { ok: true, status: "filled" };
+      if (alreadyChecked && !options?.forceRefill) return { ok: true, status: "filled" };
+      safeClick(target, "tick");
+      if (!target.checked) {
+        safeClick(target, "tick");
+      }
+      if (!target.checked) {
+        return { ok: false, status: "error", reasonCode: "not_filled_after_set", reason: "Radio did not check" };
+      }
       return { ok: true, status: "filled" };
     }
     const el = document.querySelector(spec.selector);
     if (!el) {
-      return { ok: false, status: "error", reason: "Element not found" };
+      return { ok: false, status: "error", reasonCode: "element_not_found", reason: "Element not found" };
     }
     if (spec.type === "checkbox") {
       if (!(el instanceof HTMLInputElement)) {
         return { ok: false, status: "error", reason: "Expected checkbox input element" };
       }
       const shouldCheck = strVal === "true" || strVal === "1" || strVal.toLowerCase() === "yes";
-      el.checked = shouldCheck;
-      el.dispatchEvent(new Event("change", { bubbles: true }));
+      if (el.checked !== shouldCheck) {
+        safeClick(el, "tick");
+        if (el.checked !== shouldCheck) {
+          safeClick(el, "tick");
+        }
+      }
+      if (el.checked !== shouldCheck) {
+        return { ok: false, status: "error", reasonCode: "not_filled_after_set", reason: "Checkbox state unchanged" };
+      }
       return { ok: true, status: "filled" };
     }
-    if (spec.type === "select") {
-      if (!(el instanceof HTMLSelectElement)) {
-        return { ok: false, status: "error", reason: "Expected select element" };
+    if (spec.type === "select" && el instanceof HTMLSelectElement) {
+      await waitForSelectOptions(el, 8e3);
+      const resolution = resolveSelectValue(el, strVal, spec.valueMap, env);
+      if (resolution.status === "ambiguous") {
+        return {
+          ok: false,
+          status: "error",
+          reasonCode: "option_ambiguous",
+          candidates: resolution.candidates,
+          reason: "Multiple matching select options found"
+        };
       }
-      const resolved = resolveSelectValue(el, strVal, spec.valueMap);
-      if (resolved === null) {
-        return { ok: false, status: "error", reason: "Matching select option not found" };
+      if (resolution.status === "not_found") {
+        return { ok: false, status: "error", reasonCode: "option_not_found", reason: "Matching select option not found" };
       }
-      setNativeValue(el, resolved);
+      if (el.value === resolution.value) {
+        return { ok: true, status: "filled" };
+      }
+      if (el.dataset.dishariFilledValue && el.value !== el.dataset.dishariFilledValue && !options?.forceRefill) {
+        return { ok: true, status: "filled" };
+      }
+      setNativeValue(el, resolution.value);
+      if (el.value !== resolution.value) {
+        setNativeValue(el, resolution.value);
+      }
+      if (el.value !== resolution.value) {
+        return { ok: false, status: "error", reasonCode: "not_filled_after_set", reason: "Select value did not stick" };
+      }
+      el.dataset.dishariFilledValue = resolution.value;
       return { ok: true, status: "filled" };
     }
-    if (spec.type === "date") {
-      if (!(el instanceof HTMLInputElement)) {
-        return { ok: false, status: "error", reason: "Expected date input element" };
+    if (spec.type === "date" && el instanceof HTMLInputElement) {
+      if (el.readOnly) {
+        return { ok: false, status: "error", reasonCode: "not_filled_after_set", reason: "Readonly date picker" };
       }
       const formatted = formatDateValue(strVal, spec.format ?? (el.type === "date" ? "YYYY-MM-DD" : "DD/MM/YYYY"));
+      if (el.value === formatted) return { ok: true, status: "filled" };
+      if (el.dataset.dishariFilledValue && el.value !== el.dataset.dishariFilledValue && !options?.forceRefill) {
+        return { ok: true, status: "filled" };
+      }
       setNativeValue(el, formatted);
+      if (el.value !== formatted) {
+        setNativeValue(el, formatted);
+      }
+      if (el.value !== formatted) {
+        return { ok: false, status: "error", reasonCode: "not_filled_after_set", reason: "Date input rejected value" };
+      }
+      el.dataset.dishariFilledValue = formatted;
       return { ok: true, status: "filled" };
     }
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      if (el.readOnly) {
+        return { ok: false, status: "error", reasonCode: "not_filled_after_set", reason: "Readonly input" };
+      }
+      if (normalizeMatchText(el.value) === normalizeMatchText(strVal)) {
+        return { ok: true, status: "filled" };
+      }
+      if (el.dataset.dishariFilledValue && el.value !== el.dataset.dishariFilledValue && !options?.forceRefill) {
+        return { ok: true, status: "filled" };
+      }
       setNativeValue(el, strVal);
+      if (el.value !== strVal) {
+        setNativeValue(el, strVal);
+      }
+      if (el.value !== strVal) {
+        return { ok: false, status: "error", reasonCode: "not_filled_after_set", reason: "Input value did not stick" };
+      }
+      el.dataset.dishariFilledValue = strVal;
       return { ok: true, status: "filled" };
     }
-    return { ok: false, status: "error", reason: "Unsupported element type" };
+    return { ok: false, status: "error", reasonCode: "element_not_found", reason: "Unsupported element type" };
   }
 
   // src/lib/narration.ts
-  var BN_DIGITS = ["\u09E6", "\u09E7", "\u09E8", "\u09E9", "\u09EA", "\u09EB", "\u09EC", "\u09ED", "\u09EE", "\u09EF"];
+  var BN_DIGITS2 = ["\u09E6", "\u09E7", "\u09E8", "\u09E9", "\u09EA", "\u09EB", "\u09EC", "\u09ED", "\u09EE", "\u09EF"];
   function toBnDigits(n) {
-    return String(n).split("").map((ch) => BN_DIGITS[Number(ch)] ?? ch).join("");
+    return String(n).split("").map((ch) => BN_DIGITS2[Number(ch)] ?? ch).join("");
   }
   function buildSummaryText(filled, total) {
     const remaining = Math.max(0, total - filled);
@@ -4639,6 +5056,20 @@
           level: "success"
         };
       }
+      case "CHECKPOINT_LOGIN":
+        return {
+          event: event.type,
+          messageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09AE\u09BF\u09B6\u09A8\u09C7\u09B0 \u09B8\u09BE\u0987\u099F\u09C7 \u09B2\u0997\u0987\u09A8 \u0995\u09B0\u09C1\u09A8 (\u098F\u09A8\u0986\u0987\u09A1\u09BF, \u099C\u09A8\u09CD\u09AE \u09A4\u09BE\u09B0\u09BF\u0996, \u09AA\u09BE\u09B8\u0993\u09AF\u09BC\u09BE\u09B0\u09CD\u09A1, \u0993\u099F\u09BF\u09AA\u09BF \u0993 \u09AB\u09C7\u09B8 \u09AD\u09C7\u09B0\u09BF\u09AB\u09BF\u0995\u09C7\u09B6\u09A8)\u0964 \u09B6\u09C7\u09B7 \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964",
+          messageEn: "Your turn: Please log in on the EC portal. I will resume automatically once logged in.",
+          level: "warning"
+        };
+      case "CHECKPOINT_FACE_VERIFICATION":
+        return {
+          event: event.type,
+          messageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: NID Wallet \u0985\u09CD\u09AF\u09BE\u09AA\u09C7 \u09AB\u09C7\u09B8 \u09AD\u09C7\u09B0\u09BF\u09AB\u09BF\u0995\u09C7\u09B6\u09A8 \u09B8\u09AE\u09CD\u09AA\u09A8\u09CD\u09A8 \u0995\u09B0\u09C1\u09A8\u0964 \u09B6\u09C7\u09B7 \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964",
+          messageEn: "Your turn: Please complete NID Wallet face verification. I will resume automatically.",
+          level: "warning"
+        };
       case "CHECKPOINT_CAPTCHA":
         return {
           event: event.type,
@@ -4704,24 +5135,59 @@
           messageEn: "Portal tab was closed; autofill stopped safely.",
           level: "error"
         };
+      case "BLOCKED_CLICK":
+        return {
+          event: event.type,
+          messageBn: `\u09A8\u09BF\u09B0\u09BE\u09AA\u09A4\u09CD\u09A4\u09BE\u09B0 \u0995\u09BE\u09B0\u09A3\u09C7 \u09B8\u09CD\u09AC\u09AF\u09BC\u0982\u0995\u09CD\u09B0\u09BF\u09AF\u09BC \u0995\u09CD\u09B2\u09BF\u0995 \u09A5\u09BE\u09AE\u09BE\u09A8\u09CB \u09B9\u09AF\u09BC\u09C7\u099B\u09C7 (${event.reasonCode})\u0964`,
+          messageEn: `Blocked unsafe click (${event.reasonCode}).`,
+          level: "warning"
+        };
+      case "ERROR_OCCURRED":
+        return {
+          event: event.type,
+          messageBn: event.messageBn,
+          messageEn: event.messageEn || "An error occurred during autofill.",
+          level: "error"
+        };
     }
   }
 
   // src/content/runner.ts
-  var fieldMap = FormFieldMapSchema.parse(birth_registration_default);
+  var fieldMap = null;
+  var SESSION_PROGRESS_KEY = "dishari_runner_progress";
+  var INACTIVITY_TIMEOUT_MS = 20 * 60 * 1e3;
+  var activeAssistResolver = null;
+  var highlightedElements = [];
   function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
+  var activeEnv = "mock";
+  var isRunnerActive = false;
+  var isEmbedded = window.top !== window.self;
   function getSelectorForEnv(mockSel, liveSel) {
-    return fieldMap.env === "live" ? liveSel ?? "TODO_SELECTOR" : mockSel ?? "TODO_SELECTOR";
+    return activeEnv === "live" ? liveSel ?? "TODO_SELECTOR" : mockSel ?? "TODO_SELECTOR";
   }
-  function highlightElement(selector, color = "#f59e0b") {
+  function clearHighlights() {
+    for (const el of highlightedElements) {
+      el.style.outline = "";
+      el.style.outlineOffset = "";
+    }
+    highlightedElements = [];
+  }
+  function highlightElement(selector, color = "#006A4E") {
     if (isTodoSelector(selector)) return;
     const el = document.querySelector(selector);
     if (el instanceof HTMLElement) {
       el.style.outline = `3px solid ${color}`;
       el.style.outlineOffset = "3px";
       el.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (isEmbedded) {
+        chrome.runtime.sendMessage({ type: "SCROLL_IFRAME_INTO_VIEW" }).catch(() => {
+        });
+      }
+      if (!highlightedElements.includes(el)) {
+        highlightedElements.push(el);
+      }
     }
   }
   async function emitEvent(event, patch) {
@@ -4732,10 +5198,28 @@
       patch
     });
   }
+  function isElementVisible(el) {
+    if (!(el instanceof HTMLElement)) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    return el.offsetParent !== null || style.position === "fixed";
+  }
   function isStepActive(step) {
     const sel = getSelectorForEnv(step.detect.selector, step.detect.liveSelector);
     if (!isTodoSelector(sel)) {
-      return Boolean(document.querySelector(sel));
+      return isElementVisible(document.querySelector(sel));
+    }
+    if (activeEnv === "live") {
+      const bodyText = document.body?.innerText || "";
+      if (step.id === "child" && (bodyText.includes("\u09A8\u09BF\u09AC\u09A8\u09CD\u09A7\u09A8\u09BE\u09A7\u09C0\u09A8 \u09AC\u09CD\u09AF\u0995\u09CD\u09A4\u09BF\u09B0 \u09AA\u09B0\u09BF\u099A\u09BF\u09A4\u09BF") || bodyText.includes("\u09A8\u09BE\u09AE\u09C7\u09B0 \u09AA\u09CD\u09B0\u09A5\u09AE \u0985\u0982\u09B6"))) {
+        return true;
+      }
+      if (step.id === "parents" && (bodyText.includes("\u09AA\u09BF\u09A4\u09BE\u09B0 \u09A4\u09A5\u09CD\u09AF") || bodyText.includes("\u09AE\u09BE\u09A4\u09BE\u09B0 \u09A4\u09A5\u09CD\u09AF"))) {
+        return true;
+      }
+      if (step.id === "documents" && document.querySelector('input[type="file"]')) {
+        return true;
+      }
     }
     if (step.detect.urlIncludes && window.location.href.includes(step.detect.urlIncludes)) {
       return true;
@@ -4745,230 +5229,789 @@
     }
     return false;
   }
-  function isElementVisible(el) {
-    if (!(el instanceof HTMLElement)) return false;
-    const style = window.getComputedStyle(el);
-    return style.display !== "none" && style.visibility !== "hidden";
-  }
-  function isCheckpointVisible(type) {
-    const cp = fieldMap.checkpoints.find((c) => c.type === type);
-    if (!cp) return null;
-    if (fieldMap.env === "live") {
-      const liveSel = cp.detect.liveSelector;
-      if (liveSel && !isTodoSelector(liveSel) && isElementVisible(document.querySelector(liveSel))) return liveSel;
-      return null;
+  function getVisibleControlLabel(el) {
+    const id = el.id || "";
+    if (id) {
+      const lbl = document.querySelector(`label[for="${CSS.escape(id)}"]`);
+      if (lbl) return (lbl.textContent || "").trim();
     }
-    if (cp.detect.selector && isElementVisible(document.querySelector(cp.detect.selector))) return cp.detect.selector;
-    if (cp.detect.selectors) {
-      for (const s of cp.detect.selectors) {
-        if (isElementVisible(document.querySelector(s))) return s;
+    const parentLabel = el.closest("label");
+    if (parentLabel) return (parentLabel.textContent || "").trim();
+    const prevTd = el.closest("td")?.previousElementSibling;
+    if (prevTd) return (prevTd.textContent || "").trim();
+    const formGroup = el.closest(".form-group, .field, .row, div");
+    const groupLabel = formGroup?.querySelector("label");
+    if (groupLabel) return (groupLabel.textContent || "").trim();
+    return el.getAttribute("aria-label") || el.getAttribute("placeholder") || "";
+  }
+  function splitNameParts(fullName) {
+    const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
+    if (parts.length <= 1) return { first: parts[0] || "", last: parts[0] || "" };
+    return { first: parts.slice(0, -1).join(" "), last: parts[parts.length - 1] };
+  }
+  function resolveLiveValueForLabel(label, values) {
+    const norm = normalizeMatchText(label);
+    if (!norm) return null;
+    const childBn = splitNameParts(values["child.nameBn"]);
+    const childEn = splitNameParts(values["child.nameEn"]);
+    if (norm.includes("\u09A8\u09BE\u09AE\u09C7\u09B0 \u09AA\u09CD\u09B0\u09A5\u09AE \u0985\u0982\u09B6") && norm.includes("\u09AC\u09BE\u0982\u09B2\u09BE")) return { key: "child.nameBn.first", value: childBn.first };
+    if (norm.includes("\u09A8\u09BE\u09AE\u09C7\u09B0 \u09B6\u09C7\u09B7 \u0985\u0982\u09B6") && norm.includes("\u09AC\u09BE\u0982\u09B2\u09BE")) return { key: "child.nameBn.last", value: childBn.last };
+    if (norm.includes("\u09A8\u09BE\u09AE\u09C7\u09B0 \u09AA\u09CD\u09B0\u09A5\u09AE \u0985\u0982\u09B6") && norm.includes("\u0987\u0982\u09B0\u09C7\u099C\u09BF")) return { key: "child.nameEn.first", value: childEn.first };
+    if (norm.includes("\u09A8\u09BE\u09AE\u09C7\u09B0 \u09B6\u09C7\u09B7 \u0985\u0982\u09B6") && norm.includes("\u0987\u0982\u09B0\u09C7\u099C\u09BF")) return { key: "child.nameEn.last", value: childEn.last };
+    if (norm.includes("\u099C\u09A8\u09CD\u09AE \u09A4\u09BE\u09B0\u09BF\u0996") || norm.includes("date of birth")) return { key: "child.dob", value: values["child.dob"] };
+    if (norm.includes("\u0995\u09A4\u09A4\u09AE \u09B8\u09A8\u09CD\u09A4\u09BE\u09A8") || norm.includes("birth order")) return { key: "child.birthOrder", value: values["child.birthOrder"] };
+    if (norm.includes("\u09B2\u09BF\u0999\u09CD\u0997") || norm.includes("gender")) return { key: "child.gender", value: values["child.gender"] };
+    if (norm.includes("\u09AC\u09BF\u09AD\u09BE\u0997") || norm.includes("division")) return { key: "office.division", value: values["office.division"] };
+    if (norm.includes("\u099C\u09C7\u09B2\u09BE") || norm.includes("district")) return { key: "office.district", value: values["office.district"] };
+    if (norm.includes("\u0989\u09AA\u099C\u09C7\u09B2\u09BE") || norm.includes("upazila")) return { key: "office.upazila", value: values["office.upazila"] };
+    if ((norm.includes("\u09AC\u09BE\u09B8\u09BE") || norm.includes("\u09B8\u09A1\u09BC\u0995") || norm.includes("road")) && norm.includes("\u0987\u0982\u09B0\u09C7\u099C\u09BF")) {
+      return { key: "child.addressEn", value: values["child.addressEn"] };
+    }
+    if (norm.includes("\u09AC\u09BE\u09B8\u09BE") || norm.includes("\u09B8\u09A1\u09BC\u0995")) return { key: "child.addressBn", value: values["child.addressBn"] };
+    if (norm.includes("\u09AA\u09BF\u09A4\u09BE\u09B0 \u09A8\u09BE\u09AE") && norm.includes("\u0987\u0982\u09B0\u09C7\u099C\u09BF")) return { key: "father.nameEn", value: values["father.nameEn"] };
+    if (norm.includes("\u09AA\u09BF\u09A4\u09BE\u09B0 \u09A8\u09BE\u09AE")) return { key: "father.nameBn", value: values["father.nameBn"] };
+    if (norm.includes("\u09AA\u09BF\u09A4\u09BE\u09B0") && (norm.includes("\u098F\u09A8\u0986\u0987\u09A1\u09BF") || norm.includes("\u099C\u09BE\u09A4\u09C0\u09AF\u09BC \u09AA\u09B0\u09BF\u099A\u09AF\u09BC"))) return { key: "father.nid", value: values["father.nid"] };
+    if (norm.includes("\u09AE\u09BE\u09A4\u09BE\u09B0 \u09A8\u09BE\u09AE") && norm.includes("\u0987\u0982\u09B0\u09C7\u099C\u09BF")) return { key: "mother.nameEn", value: values["mother.nameEn"] };
+    if (norm.includes("\u09AE\u09BE\u09A4\u09BE\u09B0 \u09A8\u09BE\u09AE")) return { key: "mother.nameBn", value: values["mother.nameBn"] };
+    if (norm.includes("\u09AE\u09BE\u09A4\u09BE\u09B0") && (norm.includes("\u098F\u09A8\u0986\u0987\u09A1\u09BF") || norm.includes("\u099C\u09BE\u09A4\u09C0\u09AF\u09BC \u09AA\u09B0\u09BF\u099A\u09AF\u09BC"))) return { key: "mother.nid", value: values["mother.nid"] };
+    return null;
+  }
+  function detectGenericCheckpoint(type) {
+    if (type === "captcha") {
+      const iframeOrImg = document.querySelector(
+        'iframe[src*="recaptcha" i], iframe[src*="hcaptcha" i], img[src*="captcha" i]'
+      );
+      if (isElementVisible(iframeOrImg)) return 'iframe[src*="captcha" i], img[src*="captcha" i]';
+      const inputs = Array.from(document.querySelectorAll("input"));
+      for (const inp of inputs) {
+        if (!isElementVisible(inp)) continue;
+        const meta = `${inp.name} ${inp.id} ${inp.placeholder}`.toLowerCase();
+        if (meta.includes("captcha") || meta.includes("\u0995\u09CD\u09AF\u09BE\u09AA\u099A\u09BE")) {
+          return inp.id ? `#${inp.id}` : "input";
+        }
+      }
+    }
+    if (type === "otp") {
+      const inputs = Array.from(document.querySelectorAll("input"));
+      for (const inp of inputs) {
+        if (!isElementVisible(inp)) continue;
+        const meta = `${inp.name} ${inp.id} ${inp.placeholder}`.toLowerCase();
+        if (meta.includes("otp") || meta.includes("\u0993\u099F\u09BF\u09AA\u09BF") || meta.includes("verification code")) {
+          return inp.id ? `#${inp.id}` : "input";
+        }
+      }
+    }
+    if (type === "payment") {
+      const text = (document.body?.innerText || "").toLowerCase();
+      if (text.includes("\u09AB\u09BF \u09AA\u09B0\u09BF\u09B6\u09CB\u09A7") || text.includes("payment gateway")) {
+        return "body";
       }
     }
     return null;
   }
-  async function runAutofill() {
-    const res = await chrome.runtime.sendMessage({ type: "GET_ACTIVE_PLAN" });
-    if (!res?.ok || !res.plan) return;
-    const plan = res.plan;
-    const filesByKey = {};
-    for (const f of plan.files || []) {
-      filesByKey[f.key] = f;
+  function isCheckpointVisible(type) {
+    if (!fieldMap) return null;
+    const cp = fieldMap.checkpoints.find((c) => c.type === type);
+    if (cp) {
+      if (activeEnv === "live") {
+        const liveSel = cp.detect.liveSelector;
+        if (liveSel && !isTodoSelector(liveSel) && isElementVisible(document.querySelector(liveSel))) {
+          return liveSel;
+        }
+      } else {
+        if (cp.detect.selector && isElementVisible(document.querySelector(cp.detect.selector))) return cp.detect.selector;
+        if (cp.detect.selectors) {
+          for (const s of cp.detect.selectors) {
+            if (isElementVisible(document.querySelector(s))) return s;
+          }
+        }
+      }
     }
-    const completedSteps = /* @__PURE__ */ new Set();
-    let announcedReview = false;
-    let announcedCaptcha = false;
-    let totalFilled = 0;
-    const totalFields = fieldMap.steps.reduce((acc, s) => acc + s.fields.length, 0);
-    for (let tick = 0; tick < 600; tick++) {
-      const stateCheck = await chrome.runtime.sendMessage({ type: "GET_STATE" });
-      const status = stateCheck?.state?.status;
-      if (!status || status === "stopped" || status === "completed" || status === "error") {
-        return;
+    if (type === "captcha" || type === "otp" || type === "payment") {
+      return detectGenericCheckpoint(type);
+    }
+    return null;
+  }
+  var fetchFileViaBackground = async (url) => {
+    const resp = await chrome.runtime.sendMessage({
+      type: "FETCH_FILE",
+      url
+    });
+    if (!resp?.ok || !resp.base64) {
+      return { ok: false, error: resp?.error || "Background file fetch failed" };
+    }
+    const binary = atob(resp.base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return { ok: true, bytes, mimeType: resp.mimeType };
+  };
+  async function loadProgress(runId) {
+    try {
+      const res = await chrome.storage.session.get(SESSION_PROGRESS_KEY);
+      const saved = res[SESSION_PROGRESS_KEY];
+      if (saved && saved.runId === runId) {
+        return saved;
       }
-      const successSel = getSelectorForEnv(fieldMap.success.detectSelector, fieldMap.success.liveDetectSelector);
-      if (!isTodoSelector(successSel)) {
-        const successEl = document.querySelector(successSel);
-        if (successEl) {
-          const text = successEl.textContent || document.body.innerText;
-          const match = new RegExp(fieldMap.success.trackingRegex).exec(text);
-          const trackingNumber = match ? match[0] : "SAVED";
-          await emitEvent(
-            { type: "DONE_TRACKING", trackingNumber },
-            {
-              status: "completed",
-              trackingNumber,
-              checkpointMessageBn: null,
-              stepLabelBn: "\u0986\u09AC\u09C7\u09A6\u09A8 \u09B8\u09AE\u09CD\u09AA\u09A8\u09CD\u09A8"
-            }
-          );
-          return;
-        }
-      }
-      const reviewSel = isCheckpointVisible("review_submit");
-      if (reviewSel) {
-        if (!announcedReview) {
-          announcedReview = true;
-          highlightElement(reviewSel, "#10b981");
-          await emitEvent(
-            { type: "NEEDS_REVIEW", filled: totalFilled, total: totalFields },
-            {
-              status: "needs_review",
-              currentStepIndex: fieldMap.steps.length,
-              stepLabelBn: "\u09AA\u09B0\u09CD\u09AF\u09BE\u09B2\u09CB\u099A\u09A8\u09BE \u0993 \u099A\u09C2\u09A1\u09BC\u09BE\u09A8\u09CD\u09A4 \u099C\u09AE\u09BE",
-              checkpointMessageBn: "\u09B8\u09AC \u09A4\u09A5\u09CD\u09AF \u09AF\u09BE\u099A\u09BE\u0987 \u0995\u09B0\u09C7 \u09A8\u09BF\u099C\u09C7 '\u0986\u09AC\u09C7\u09A6\u09A8 \u099C\u09AE\u09BE \u09A6\u09BF\u09A8' \u09AC\u09BE\u099F\u09A8\u09C7 \u099A\u09BE\u09AA \u09A6\u09BF\u09A8\u0964"
-            }
-          );
-        }
-        await sleep(700);
-        continue;
-      }
-      const activeStep = fieldMap.steps.find((s) => isStepActive(s));
-      if (activeStep && !completedSteps.has(activeStep.id)) {
-        let stepFilled = 0;
-        for (const field of activeStep.fields) {
-          const selector = getSelectorForEnv(field.selector, field.liveSelector);
-          if (isTodoSelector(selector) && fieldMap.env === "live") {
-            await emitEvent({
-              type: "FIELD_UNMAPPED",
-              labelBn: field.labelBn,
-              labelEn: field.labelEn
-            });
-            continue;
-          }
-          await emitEvent(
-            { type: "FILLING_FIELD", labelBn: field.labelBn, labelEn: field.labelEn },
-            {
-              status: "filling",
-              currentStepIndex: activeStep.stepNumber,
-              stepLabelBn: activeStep.titleBn,
-              checkpointMessageBn: null
-            }
-          );
-          const result = await fillField(
-            {
-              from: field.from,
-              selector,
-              type: field.type,
-              labelBn: field.labelBn,
-              labelEn: field.labelEn,
-              format: field.format,
-              valueMap: field.valueMap
-            },
-            plan.values[field.from],
-            filesByKey,
-            fieldMap.env
-          );
-          let stepHadError = false;
-          if (result.ok) {
-            stepFilled += 1;
-            totalFilled += 1;
-          } else if (result.status === "skipped_missing") {
-            await emitEvent({
-              type: "FIELD_MISSING",
-              labelBn: field.labelBn,
-              labelEn: field.labelEn
-            });
-          } else if (result.status === "skipped_unmapped") {
-            await emitEvent({
-              type: "FIELD_UNMAPPED",
-              labelBn: field.labelBn,
-              labelEn: field.labelEn
-            });
-          } else if (result.status === "error") {
-            stepHadError = true;
-            await new Promise((resolve) => {
-              chrome.runtime.sendMessage(
-                {
-                  type: "RUNNER_LOG_EVENT",
-                  entry: {
-                    event: "FIELD_ERROR",
-                    messageBn: `${field.labelBn} \u09AA\u09C2\u09B0\u09A3 \u09AC\u09CD\u09AF\u09B0\u09CD\u09A5 \u09B9\u09AF\u09BC\u09C7\u099B\u09C7 (${result.reason || "\u0985\u099C\u09BE\u09A8\u09BE \u09A4\u09CD\u09B0\u09C1\u099F\u09BF"})\u0964 \u0985\u09A8\u09C1\u0997\u09CD\u09B0\u09B9 \u0995\u09B0\u09C7 \u09A8\u09BF\u099C\u09C7 \u09AF\u09BE\u099A\u09BE\u0987 \u0995\u09B0\u09C1\u09A8\u0964`,
-                    messageEn: `Failed to fill ${field.labelEn}: ${result.reason || "unknown error"}. Please verify manually.`,
-                    level: "error"
-                  },
-                  patch: { status: "error" }
-                },
-                () => resolve()
-              );
-            });
-          }
-          await sleep(140);
-          if (stepHadError) {
-            return;
-          }
-        }
-        completedSteps.add(activeStep.id);
-        await emitEvent(
-          {
-            type: "STEP_DONE",
-            stepNumber: activeStep.stepNumber,
-            filled: stepFilled,
-            total: activeStep.fields.length
-          },
-          {
-            filledCount: totalFilled,
-            totalFieldCount: totalFields
-          }
-        );
-        const otpSel = isCheckpointVisible("otp");
-        if (otpSel) {
-          highlightElement(otpSel, "#f59e0b");
-          await emitEvent(
-            { type: "CHECKPOINT_OTP" },
-            {
-              status: "waiting_otp",
-              checkpointMessageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u09AE\u09CB\u09AC\u09BE\u0987\u09B2\u09C7 \u0986\u09B8\u09BE \u0993\u099F\u09BF\u09AA\u09BF (OTP) \u09A8\u09BF\u099C\u09C7 \u09B2\u09BF\u0996\u09C1\u09A8\u0964"
-            }
-          );
-          await sleep(700);
-          continue;
-        }
-        const paymentSel = isCheckpointVisible("payment");
-        if (paymentSel) {
-          highlightElement(paymentSel, "#f59e0b");
-          await emitEvent(
-            { type: "CHECKPOINT_PAYMENT" },
-            {
-              status: "waiting_payment",
-              checkpointMessageBn: "\u09B8\u09B0\u0995\u09BE\u09B0\u09BF \u09AB\u09BF \u09A8\u09BF\u099C\u09C7 \u09AA\u09B0\u09BF\u09B6\u09CB\u09A7 \u0995\u09B0\u09C1\u09A8\u0964"
-            }
-          );
-          await sleep(700);
-          continue;
-        }
-        const captchaSel = isCheckpointVisible("captcha");
-        if (captchaSel && !announcedCaptcha) {
-          announcedCaptcha = true;
-          highlightElement(captchaSel, "#f59e0b");
-          await emitEvent(
-            { type: "CHECKPOINT_CAPTCHA" },
-            {
-              status: "waiting_captcha",
-              checkpointMessageBn: "\u098F\u09AC\u09BE\u09B0 \u0995\u09CD\u09AF\u09BE\u09AA\u099A\u09BE \u0995\u09CB\u09A1 \u09B2\u09BF\u0996\u09C7 \u09A8\u09BF\u099C\u09C7 \u09AA\u09B0\u09AC\u09B0\u09CD\u09A4\u09C0 \u09A7\u09BE\u09AA\u09C7 \u09AF\u09BE\u09A8\u0964"
-            }
-          );
-          await sleep(700);
-          continue;
-        }
-        if (activeStep.next?.autoClick) {
-          const nextSel = getSelectorForEnv(activeStep.next.selector, activeStep.next.liveSelector);
-          if (!isTodoSelector(nextSel)) {
-            const nextBtn = document.querySelector(nextSel);
-            if (nextBtn instanceof HTMLElement) {
-              nextBtn.click();
-              await sleep(400);
-            }
-          }
-        }
-      }
-      await sleep(600);
+    } catch {
+    }
+    return {
+      runId,
+      completedSteps: [],
+      fieldResults: {},
+      announcedReview: false,
+      announcedCaptcha: false,
+      choices: {}
+    };
+  }
+  async function saveProgress(progress) {
+    try {
+      await chrome.storage.session.set({ [SESSION_PROGRESS_KEY]: progress });
+    } catch {
     }
   }
-  chrome.runtime.sendMessage({ type: "RUNNER_READY", url: window.location.href }, () => {
-    void chrome.runtime.lastError;
-    runAutofill().catch((err) => {
-      console.error("[Dishari Runner]", err instanceof Error ? err.message : "Runner error");
+  function collectVisibleValidationErrors() {
+    const selectors = [
+      '[aria-invalid="true"]',
+      ".error",
+      ".is-invalid",
+      ".has-error",
+      ".text-danger",
+      ".invalid-feedback"
+    ];
+    const msgs = [];
+    for (const sel of selectors) {
+      const els = Array.from(document.querySelectorAll(sel));
+      for (const el of els) {
+        if (!isElementVisible(el)) continue;
+        const text = (el.textContent || el.getAttribute("aria-label") || "").trim();
+        if (text && !msgs.includes(text)) {
+          msgs.push(text);
+        }
+      }
+    }
+    return msgs.slice(0, 4);
+  }
+  function waitForDomChangeOrTick(ms = 500) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        observer.disconnect();
+        clearTimeout(timer);
+        resolve();
+      };
+      const observer = new MutationObserver(() => done());
+      if (document.body) {
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+      }
+      const timer = setTimeout(done, ms);
     });
+  }
+  async function waitForUserAction() {
+    return new Promise((resolve) => {
+      activeAssistResolver = resolve;
+    });
+  }
+  async function waitForStepChange(previousStepId, timeoutMs = 5e3) {
+    if (!fieldMap) return false;
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const nowStep = fieldMap.steps.find((s) => isStepActive(s));
+      if (!nowStep || nowStep.id !== previousStepId) {
+        return true;
+      }
+      await waitForDomChangeOrTick(250);
+    }
+    return false;
+  }
+  async function runAutofill() {
+    if (isRunnerActive) return;
+    isRunnerActive = true;
+    try {
+      const res = await chrome.runtime.sendMessage({ type: "GET_ACTIVE_PLAN" });
+      if (!res?.ok || !res.plan || !res.state) return;
+      const loadedMap = getMap(res.state.serviceSlug);
+      if (!loadedMap) {
+        await emitEvent(
+          { type: "ERROR_OCCURRED", messageBn: "\u098F\u0987 \u09B8\u09C7\u09AC\u09BE\u09B0 \u099C\u09A8\u09CD\u09AF \u0985\u099F\u09CB-\u09AB\u09BF\u09B2 \u09AE\u09CD\u09AF\u09BE\u09AA \u09AA\u09BE\u0993\u09AF\u09BC\u09BE \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF\u0964" },
+          {
+            status: "error",
+            errorKind: "runner_error",
+            checkpointMessageBn: null
+          }
+        );
+        return;
+      }
+      fieldMap = loadedMap;
+      activeEnv = res.state.envOverride ?? fieldMap.env;
+      const plan = res.plan;
+      const runId = res.state.runId || res.state.taskId || "default-run";
+      const claim = await chrome.runtime.sendMessage({
+        type: "CLAIM_RUN",
+        runId
+      });
+      if (!claim?.ok) return;
+      const progress = await loadProgress(runId);
+      const completedSteps = new Set(progress.completedSteps);
+      const fieldResults = { ...progress.fieldResults };
+      const choices = { ...progress.choices };
+      let announcedReview = progress.announcedReview;
+      let announcedCaptcha = progress.announcedCaptcha;
+      const filesByKey = {};
+      for (const f of plan.files || []) {
+        filesByKey[f.key] = f;
+      }
+      const totalFields = fieldMap.steps.reduce((acc, s) => acc + s.fields.length, 0);
+      let lastProgressAt = Date.now();
+      let lastCheckpointKey = null;
+      const submitGuard = (e) => {
+        const submitter = e.submitter;
+        const triggeredByExtension = wasRecentExtensionClick(500);
+        const forbiddenSubmitter = submitter instanceof Element && Boolean(isForbiddenElement(submitter, { stepIsFinal: true, neverClickSelectors: fieldMap?.neverClick }));
+        if (triggeredByExtension && (forbiddenSubmitter || submitter === null)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          emitEvent({ type: "BLOCKED_CLICK", reasonCode: "submit_event_blocked" }).catch(() => {
+          });
+        }
+      };
+      document.addEventListener("submit", submitGuard, true);
+      try {
+        const syncProgress = async () => {
+          await saveProgress({
+            runId,
+            completedSteps: Array.from(completedSteps),
+            fieldResults,
+            announcedReview,
+            announcedCaptcha,
+            choices
+          });
+        };
+        while (true) {
+          if (Date.now() - lastProgressAt > INACTIVITY_TIMEOUT_MS) {
+            clearHighlights();
+            await emitEvent(
+              { type: "ERROR_OCCURRED", messageBn: "\u09A6\u09C0\u09B0\u09CD\u0998 \u09B8\u09AE\u09AF\u09BC \u0995\u09CB\u09A8\u09CB \u0985\u0997\u09CD\u09B0\u0997\u09A4\u09BF \u09A8\u09BE \u09B9\u0993\u09AF\u09BC\u09BE\u09AF\u09BC \u0985\u099F\u09CB-\u09AB\u09BF\u09B2 \u09A5\u09BE\u09AE\u09BE\u09A8\u09CB \u09B9\u09AF\u09BC\u09C7\u099B\u09C7\u0964" },
+              {
+                status: "error",
+                errorKind: "runner_error",
+                checkpointMessageBn: null
+              }
+            );
+            return;
+          }
+          const stateCheck = await chrome.runtime.sendMessage({ type: "GET_STATE" });
+          const currentState = stateCheck?.state;
+          const status = currentState?.status;
+          if (!status || status === "stopped" || status === "completed" || status === "error") {
+            clearHighlights();
+            return;
+          }
+          const successSel = getSelectorForEnv(fieldMap.success.detectSelector, fieldMap.success.liveDetectSelector);
+          if (!isTodoSelector(successSel)) {
+            const successEl = document.querySelector(successSel);
+            if (successEl && isElementVisible(successEl)) {
+              const text = successEl.textContent || document.body.innerText;
+              const match = new RegExp(fieldMap.success.trackingRegex).exec(text);
+              const trackingNumber = match ? match[0] : "SAVED";
+              clearHighlights();
+              await emitEvent(
+                { type: "DONE_TRACKING", trackingNumber },
+                {
+                  status: "completed",
+                  trackingNumber,
+                  needsYou: null,
+                  checkpointMessageBn: null,
+                  stepLabelBn: "\u0986\u09AC\u09C7\u09A6\u09A8 \u09B8\u09AE\u09CD\u09AA\u09A8\u09CD\u09A8"
+                }
+              );
+              return;
+            }
+          }
+          const reviewSel = isCheckpointVisible("review_submit");
+          if (reviewSel) {
+            if (!announcedReview) {
+              announcedReview = true;
+              lastProgressAt = Date.now();
+              await syncProgress();
+              highlightElement(reviewSel, "#006A4E");
+              const filledCount = Object.values(fieldResults).filter((f) => f.status === "filled").length;
+              await emitEvent(
+                { type: "NEEDS_REVIEW", filled: filledCount, total: totalFields },
+                {
+                  status: "needs_review",
+                  currentStepIndex: fieldMap.steps.length,
+                  stepLabelBn: "\u09AA\u09B0\u09CD\u09AF\u09BE\u09B2\u09CB\u099A\u09A8\u09BE \u0993 \u099A\u09C2\u09A1\u09BC\u09BE\u09A8\u09CD\u09A4 \u099C\u09AE\u09BE",
+                  needsYou: null,
+                  checkpointMessageBn: "\u09B8\u09AC \u09A0\u09BF\u0995 \u09A5\u09BE\u0995\u09B2\u09C7 \u09AB\u09B0\u09CD\u09AE\u09C7\u09B0 \u2018\u099C\u09AE\u09BE \u09A6\u09BF\u09A8\u2019 \u09AC\u09CB\u09A4\u09BE\u09AE \u0986\u09AA\u09A8\u09BF \u09A8\u09BF\u099C\u09C7 \u099A\u09BE\u09AA\u09C1\u09A8\u0964",
+                  filledCount,
+                  totalFieldCount: totalFields,
+                  fieldResults: { ...fieldResults }
+                }
+              );
+            }
+            await waitForDomChangeOrTick(500);
+            continue;
+          }
+          const hasPasswordInput = Array.from(document.querySelectorAll('input[type="password"]')).some(
+            (el) => isElementVisible(el)
+          );
+          const bodyTextNow = document.body?.innerText || "";
+          const isLoginScreen = Boolean(isCheckpointVisible("login")) || hasPasswordInput || window.location.pathname.toLowerCase().includes("/login");
+          const isFaceScreen = Boolean(isCheckpointVisible("face_verification")) || bodyTextNow.includes("NID Wallet") || bodyTextNow.includes("\u09AB\u09C7\u09B8 \u09AD\u09C7\u09B0\u09BF\u09AB\u09BF\u0995\u09C7\u09B6\u09A8");
+          const otpSelNow = isCheckpointVisible("otp");
+          const paySelNow = isCheckpointVisible("payment");
+          if (isLoginScreen || isFaceScreen) {
+            const cpKey = isFaceScreen ? "face" : "login";
+            if (lastCheckpointKey !== cpKey) {
+              lastCheckpointKey = cpKey;
+              lastProgressAt = Date.now();
+              await emitEvent(
+                { type: isFaceScreen ? "CHECKPOINT_FACE_VERIFICATION" : "CHECKPOINT_LOGIN" },
+                {
+                  status: "waiting_login",
+                  needsYou: {
+                    kind: "login",
+                    messageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09AE\u09BF\u09B6\u09A8\u09C7\u09B0 \u09B8\u09BE\u0987\u099F\u09C7 \u09B2\u0997\u0987\u09A8 \u0995\u09B0\u09C1\u09A8 (\u098F\u09A8\u0986\u0987\u09A1\u09BF, \u099C\u09A8\u09CD\u09AE \u09A4\u09BE\u09B0\u09BF\u0996, \u09AA\u09BE\u09B8\u0993\u09AF\u09BC\u09BE\u09B0\u09CD\u09A1, \u0993\u099F\u09BF\u09AA\u09BF \u0993 \u09AB\u09C7\u09B8 \u09AD\u09C7\u09B0\u09BF\u09AB\u09BF\u0995\u09C7\u09B6\u09A8)\u0964 \u09B6\u09C7\u09B7 \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964"
+                  },
+                  checkpointMessageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: \u09A8\u09BF\u09B0\u09CD\u09AC\u09BE\u099A\u09A8 \u0995\u09AE\u09BF\u09B6\u09A8\u09C7\u09B0 \u09B8\u09BE\u0987\u099F\u09C7 \u09B2\u0997\u0987\u09A8 \u0995\u09B0\u09C1\u09A8 (\u098F\u09A8\u0986\u0987\u09A1\u09BF, \u099C\u09A8\u09CD\u09AE \u09A4\u09BE\u09B0\u09BF\u0996, \u09AA\u09BE\u09B8\u0993\u09AF\u09BC\u09BE\u09B0\u09CD\u09A1, \u0993\u099F\u09BF\u09AA\u09BF \u0993 \u09AB\u09C7\u09B8 \u09AD\u09C7\u09B0\u09BF\u09AB\u09BF\u0995\u09C7\u09B6\u09A8)\u0964 \u09B6\u09C7\u09B7 \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964"
+                }
+              );
+            }
+            await waitForDomChangeOrTick(500);
+            continue;
+          }
+          if (otpSelNow) {
+            if (lastCheckpointKey !== "otp") {
+              lastCheckpointKey = "otp";
+              lastProgressAt = Date.now();
+              await emitEvent(
+                { type: "CHECKPOINT_OTP" },
+                {
+                  status: "waiting_otp",
+                  needsYou: {
+                    kind: "otp",
+                    messageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: \u0993\u099F\u09BF\u09AA\u09BF \u0995\u09CB\u09A1 \u09B2\u09BF\u0996\u09C1\u09A8\u0964 \u09B2\u09C7\u0996\u09BE \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964"
+                  },
+                  checkpointMessageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: \u0993\u099F\u09BF\u09AA\u09BF \u0995\u09CB\u09A1 \u09B2\u09BF\u0996\u09C1\u09A8\u0964 \u09B2\u09C7\u0996\u09BE \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964"
+                }
+              );
+            }
+            await waitForDomChangeOrTick(500);
+            continue;
+          }
+          if (paySelNow) {
+            if (lastCheckpointKey !== "payment") {
+              lastCheckpointKey = "payment";
+              lastProgressAt = Date.now();
+              highlightElement(paySelNow, "#C8102E");
+              await emitEvent(
+                { type: "CHECKPOINT_PAYMENT" },
+                {
+                  status: "waiting_payment",
+                  needsYou: {
+                    kind: "payment",
+                    messageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: \u09A8\u09BF\u09B0\u09CD\u09A7\u09BE\u09B0\u09BF\u09A4 \u09AB\u09BF \u09AA\u09B0\u09BF\u09B6\u09CB\u09A7 \u0995\u09B0\u09C1\u09A8\u0964 \u09B8\u09AE\u09CD\u09AA\u09A8\u09CD\u09A8 \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964"
+                  },
+                  checkpointMessageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: \u09A8\u09BF\u09B0\u09CD\u09A7\u09BE\u09B0\u09BF\u09A4 \u09AB\u09BF \u09AA\u09B0\u09BF\u09B6\u09CB\u09A7 \u0995\u09B0\u09C1\u09A8\u0964 \u09B8\u09AE\u09CD\u09AA\u09A8\u09CD\u09A8 \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964"
+                }
+              );
+            }
+            await waitForDomChangeOrTick(500);
+            continue;
+          }
+          lastCheckpointKey = null;
+          const activeStep = fieldMap.steps.find((s) => isStepActive(s));
+          if (activeStep && !completedSteps.has(activeStep.id)) {
+            lastProgressAt = Date.now();
+            if (activeStep.phase === "before_form") {
+              const clickSel = getSelectorForEnv(activeStep.clickSelector, activeStep.liveClickSelector);
+              let targetEl = null;
+              if (!isTodoSelector(clickSel)) {
+                const found = document.querySelector(clickSel);
+                if (found instanceof HTMLElement && isElementVisible(found)) {
+                  targetEl = found;
+                }
+              }
+              if (!targetEl && activeStep.clickTextIncludes) {
+                const candidates = Array.from(document.querySelectorAll("a, button")).filter((el) => isElementVisible(el));
+                const matchEl = candidates.find(
+                  (el) => (el.textContent || "").includes(activeStep.clickTextIncludes)
+                );
+                if (matchEl instanceof HTMLElement) {
+                  targetEl = matchEl;
+                }
+              }
+              if (targetEl) {
+                const clickRes = safeClick(targetEl, "menu", {
+                  stepIsFinal: activeStep.final,
+                  neverClickSelectors: fieldMap.neverClick
+                });
+                if (!clickRes.ok) {
+                  await emitEvent({ type: "BLOCKED_CLICK", reasonCode: clickRes.reasonCode || "blocked" });
+                } else {
+                  completedSteps.add(activeStep.id);
+                  await syncProgress();
+                  await waitForStepChange(activeStep.id, 3e3);
+                  continue;
+                }
+              }
+            }
+            let stepHadUnresolved = false;
+            for (const field of activeStep.fields) {
+              if (field.optionalKey && Array.isArray(plan.selected) && !plan.selected.includes(field.optionalKey)) {
+                continue;
+              }
+              if (field.enableSelector) {
+                const enableSel = getSelectorForEnv(field.enableSelector, field.liveEnableSelector);
+                if (!isTodoSelector(enableSel)) {
+                  const chk = document.querySelector(enableSel);
+                  if (chk instanceof HTMLInputElement && chk.type === "checkbox" && !chk.checked) {
+                    const tickRes = safeClick(chk, "tick", { neverClickSelectors: fieldMap.neverClick });
+                    if (!tickRes.ok) {
+                      await emitEvent({ type: "BLOCKED_CLICK", reasonCode: tickRes.reasonCode || "blocked" });
+                    } else {
+                      await sleep(80);
+                    }
+                  }
+                }
+              }
+              if (fieldResults[field.from]?.status === "filled") {
+                continue;
+              }
+              const selector = getSelectorForEnv(field.selector, field.liveSelector);
+              const valueToFill = choices[field.from] ?? plan.values[field.from];
+              if (activeEnv === "live" && isTodoSelector(selector)) {
+                const allControls = Array.from(document.querySelectorAll("input, select, textarea")).filter(
+                  (el) => isElementVisible(el)
+                );
+                let matchedAny = false;
+                for (const ctrl of allControls) {
+                  const lbl = getVisibleControlLabel(ctrl);
+                  const resolved = resolveLiveValueForLabel(lbl, plan.values);
+                  if (!resolved || resolved.value === void 0 || resolved.value === null || String(resolved.value).trim() === "") {
+                    continue;
+                  }
+                  if (fieldResults[resolved.key]?.status === "filled") continue;
+                  const tag = ctrl.tagName.toLowerCase();
+                  const ctrlType = (ctrl.getAttribute("type") || tag).toLowerCase();
+                  const ctrlSel = ctrl.id ? `#${ctrl.id}` : ctrl.getAttribute("name") ? `${tag}[name="${ctrl.getAttribute("name")}"]` : "";
+                  if (!ctrlSel) continue;
+                  const fillType = tag === "select" ? "select" : ctrlType === "date" || normalizeMatchText(lbl).includes("\u09A4\u09BE\u09B0\u09BF\u0996") ? "date" : tag === "textarea" ? "textarea" : "text";
+                  const liveRes = await fillField(
+                    { from: resolved.key, selector: ctrlSel, type: fillType, labelBn: lbl },
+                    resolved.value,
+                    filesByKey,
+                    "live",
+                    { fetchFileBytes: fetchFileViaBackground }
+                  );
+                  if (liveRes.ok) {
+                    matchedAny = true;
+                    fieldResults[resolved.key] = {
+                      status: "filled",
+                      labelBn: lbl || field.labelBn,
+                      selector: ctrlSel,
+                      step: activeStep.id
+                    };
+                  }
+                }
+                if (matchedAny) {
+                  await syncProgress();
+                }
+              }
+              await emitEvent(
+                { type: "FILLING_FIELD", labelBn: field.labelBn, labelEn: field.labelEn },
+                {
+                  status: "filling",
+                  currentStepIndex: activeStep.stepNumber,
+                  stepLabelBn: activeStep.titleBn,
+                  needsYou: null,
+                  checkpointMessageBn: null
+                }
+              );
+              const startedAt = Date.now();
+              const result = await fillField(
+                {
+                  from: field.from,
+                  selector,
+                  type: field.type,
+                  labelBn: field.labelBn,
+                  labelEn: field.labelEn,
+                  format: field.format,
+                  valueMap: field.valueMap
+                },
+                valueToFill,
+                filesByKey,
+                activeEnv,
+                { fetchFileBytes: fetchFileViaBackground }
+              );
+              const durationMs = Date.now() - startedAt;
+              let stepHadError = false;
+              if (result.ok) {
+                fieldResults[field.from] = {
+                  status: "filled",
+                  labelBn: field.labelBn,
+                  selector,
+                  durationMs,
+                  step: activeStep.id
+                };
+              } else if (result.status === "skipped_missing") {
+                stepHadUnresolved = true;
+                fieldResults[field.from] = {
+                  status: "skipped_missing",
+                  labelBn: field.labelBn,
+                  selector,
+                  durationMs,
+                  step: activeStep.id
+                };
+                await emitEvent(
+                  { type: "FIELD_MISSING", labelBn: field.labelBn, labelEn: field.labelEn },
+                  { fieldResults: { ...fieldResults } }
+                );
+              } else if (result.status === "skipped_unmapped") {
+                stepHadUnresolved = true;
+                fieldResults[field.from] = {
+                  status: "unmapped",
+                  labelBn: field.labelBn,
+                  selector,
+                  durationMs,
+                  step: activeStep.id
+                };
+                await emitEvent(
+                  { type: "FIELD_UNMAPPED", labelBn: field.labelBn, labelEn: field.labelEn },
+                  { fieldResults: { ...fieldResults } }
+                );
+              } else if (result.reasonCode === "option_ambiguous" && result.candidates?.length) {
+                fieldResults[field.from] = {
+                  status: "ambiguous",
+                  labelBn: field.labelBn,
+                  selector,
+                  reasonCode: result.reasonCode,
+                  durationMs,
+                  step: activeStep.id
+                };
+                highlightElement(selector, "#C8102E");
+                await emitEvent(
+                  { type: "FIELD_MISSING", labelBn: field.labelBn, labelEn: field.labelEn },
+                  {
+                    status: "waiting_captcha",
+                    needsYou: {
+                      kind: "choice",
+                      fieldFrom: field.from,
+                      messageBn: `\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: "${field.labelBn}" \u0998\u09B0\u099F\u09BF\u09B0 \u099C\u09A8\u09CD\u09AF \u09A8\u09BF\u099A\u09C7\u09B0 \u09B8\u09A0\u09BF\u0995 \u09AC\u09BF\u0995\u09B2\u09CD\u09AA\u099F\u09BF \u09AC\u09C7\u099B\u09C7 \u09A8\u09BF\u09A8\u0964`,
+                      candidates: result.candidates
+                    },
+                    fieldResults: { ...fieldResults }
+                  }
+                );
+                const resolution = await waitForUserAction();
+                clearHighlights();
+                if (resolution.type === "choice" && resolution.fieldFrom === field.from) {
+                  choices[field.from] = resolution.choice;
+                  const retry = await fillField(
+                    {
+                      from: field.from,
+                      selector,
+                      type: field.type,
+                      labelBn: field.labelBn,
+                      labelEn: field.labelEn,
+                      format: field.format,
+                      valueMap: field.valueMap
+                    },
+                    resolution.choice,
+                    filesByKey,
+                    activeEnv,
+                    { fetchFileBytes: fetchFileViaBackground, forceRefill: true }
+                  );
+                  if (retry.ok) {
+                    fieldResults[field.from] = {
+                      status: "filled",
+                      labelBn: field.labelBn,
+                      selector,
+                      step: activeStep.id
+                    };
+                  } else {
+                    stepHadUnresolved = true;
+                    fieldResults[field.from] = {
+                      status: "failed",
+                      labelBn: field.labelBn,
+                      selector,
+                      reasonCode: retry.reasonCode,
+                      step: activeStep.id
+                    };
+                  }
+                }
+              } else {
+                const mappedStatus = result.reasonCode === "element_not_found" ? "not_found" : "failed";
+                fieldResults[field.from] = {
+                  status: mappedStatus,
+                  labelBn: field.labelBn,
+                  selector,
+                  reasonCode: result.reasonCode,
+                  durationMs,
+                  step: activeStep.id
+                };
+                if (valueToFill !== void 0 && valueToFill !== null && String(valueToFill).trim() !== "") {
+                  highlightElement(selector, "#C8102E");
+                  await emitEvent(
+                    { type: "FIELD_MISSING", labelBn: field.labelBn, labelEn: field.labelEn },
+                    {
+                      status: "waiting_captcha",
+                      needsYou: {
+                        kind: "field",
+                        fieldFrom: field.from,
+                        messageBn: `\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: "${field.labelBn}" \u0998\u09B0\u099F\u09BF \u09A8\u09BF\u099C\u09C7 \u09AA\u09C2\u09B0\u09A3 \u0995\u09B0\u09C7 "\u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09A8" \u099A\u09BE\u09AA\u09C1\u09A8\u0964`,
+                        value: String(valueToFill)
+                      },
+                      fieldResults: { ...fieldResults }
+                    }
+                  );
+                  await waitForUserAction();
+                  clearHighlights();
+                  fieldResults[field.from] = {
+                    status: "filled",
+                    labelBn: field.labelBn,
+                    selector,
+                    step: activeStep.id
+                  };
+                } else {
+                  stepHadUnresolved = true;
+                }
+              }
+              await syncProgress();
+              await sleep(100);
+            }
+            const filledCount = Object.values(fieldResults).filter((f) => f.status === "filled").length;
+            const stepFilled = activeStep.fields.filter((f) => fieldResults[f.from]?.status === "filled").length;
+            const captchaSel = isCheckpointVisible("captcha");
+            if (captchaSel && !announcedCaptcha) {
+              announcedCaptcha = true;
+              await syncProgress();
+              highlightElement(captchaSel, "#C8102E");
+              await emitEvent(
+                { type: "CHECKPOINT_CAPTCHA" },
+                {
+                  status: "waiting_captcha",
+                  needsYou: {
+                    kind: "captcha",
+                    messageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: \u0995\u09CD\u09AF\u09BE\u09AA\u099A\u09BE \u09B2\u09BF\u0996\u09C1\u09A8\u0964 \u09B2\u09C7\u0996\u09BE \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964"
+                  },
+                  checkpointMessageBn: "\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: \u0995\u09CD\u09AF\u09BE\u09AA\u099A\u09BE \u09B2\u09BF\u0996\u09C1\u09A8\u0964 \u09B2\u09C7\u0996\u09BE \u09B9\u09B2\u09C7 \u0986\u09AE\u09BF \u09A8\u09BF\u099C\u09C7\u0987 \u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09AC\u0964",
+                  filledCount,
+                  totalFieldCount: totalFields,
+                  fieldResults: { ...fieldResults }
+                }
+              );
+              await waitForDomChangeOrTick(500);
+              continue;
+            }
+            if (stepHadUnresolved) {
+              await emitEvent(
+                { type: "STEP_DONE", stepNumber: activeStep.stepNumber, filled: stepFilled, total: activeStep.fields.length },
+                {
+                  status: "waiting_captcha",
+                  needsYou: {
+                    kind: "field",
+                    messageBn: '\u098F\u0987 \u09A7\u09BE\u09AA\u09C7\u09B0 \u09AC\u09BE\u0995\u09BF \u0998\u09B0\u0997\u09C1\u09B2\u09CB \u0986\u09AA\u09A8\u09BF \u09AA\u09C2\u09B0\u09A3 \u0995\u09B0\u09C1\u09A8, \u09A4\u09BE\u09B0\u09AA\u09B0 "\u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09A8" \u099A\u09BE\u09AA\u09C1\u09A8\u0964'
+                  },
+                  filledCount,
+                  totalFieldCount: totalFields,
+                  fieldResults: { ...fieldResults }
+                }
+              );
+              await waitForUserAction();
+            }
+            completedSteps.add(activeStep.id);
+            await syncProgress();
+            await emitEvent(
+              {
+                type: "STEP_DONE",
+                stepNumber: activeStep.stepNumber,
+                filled: stepFilled,
+                total: activeStep.fields.length
+              },
+              {
+                filledCount,
+                totalFieldCount: totalFields,
+                fieldResults: { ...fieldResults }
+              }
+            );
+            const autoNextEnabled = currentState?.autoNext !== false;
+            if (activeStep.next && !activeStep.final && !currentState?.dryRun) {
+              const nextSel = getSelectorForEnv(activeStep.next.selector, activeStep.next.liveSelector);
+              if (!isTodoSelector(nextSel)) {
+                const nextBtn = document.querySelector(nextSel);
+                if (nextBtn instanceof HTMLElement) {
+                  if (!activeStep.next.autoClick || !autoNextEnabled) {
+                    highlightElement(nextSel, "#006A4E");
+                  } else {
+                    const nextRes = safeClick(nextBtn, "next", {
+                      stepIsFinal: activeStep.final,
+                      stepRequiredComplete: !stepHadUnresolved,
+                      isMarkedNext: true,
+                      neverClickSelectors: fieldMap.neverClick
+                    });
+                    if (!nextRes.ok) {
+                      await emitEvent({ type: "BLOCKED_CLICK", reasonCode: nextRes.reasonCode || "blocked" });
+                      highlightElement(nextSel, "#006A4E");
+                    } else {
+                      const advanced = await waitForStepChange(activeStep.id, 5e3);
+                      if (!advanced) {
+                        const validationErrors = collectVisibleValidationErrors();
+                        const errMsg = validationErrors.length ? `\u09AA\u09B0\u09AC\u09B0\u09CD\u09A4\u09C0 \u09A7\u09BE\u09AA\u09C7 \u09AF\u09BE\u0993\u09AF\u09BC\u09BE \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF: ${validationErrors.join(", ")}` : '\u09AA\u09B0\u09AC\u09B0\u09CD\u09A4\u09C0 \u09A7\u09BE\u09AA\u09C7 \u09AF\u09BE\u0993\u09AF\u09BC\u09BE \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF\u0964 \u09AB\u09B0\u09CD\u09AE\u09C7\u09B0 \u09A4\u09CD\u09B0\u09C1\u099F\u09BF \u09A0\u09BF\u0995 \u0995\u09B0\u09C7 "\u099A\u09BE\u09B2\u09BF\u09AF\u09BC\u09C7 \u09AF\u09BE\u09A8" \u099A\u09BE\u09AA\u09C1\u09A8\u0964';
+                        await emitEvent(
+                          { type: "ERROR_OCCURRED", messageBn: errMsg },
+                          {
+                            status: "waiting_captcha",
+                            needsYou: {
+                              kind: "next_failed",
+                              messageBn: errMsg
+                            }
+                          }
+                        );
+                        await waitForUserAction();
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          await waitForDomChangeOrTick(500);
+        }
+      } finally {
+        document.removeEventListener("submit", submitGuard, true);
+      }
+    } finally {
+      isRunnerActive = false;
+    }
+  }
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg.type === "RUN_ON_CURRENT_TAB") {
+      runAutofill().catch(() => {
+      });
+    } else if (msg.type === "HIGHLIGHT_FIELD" && msg.selector) {
+      clearHighlights();
+      highlightElement(msg.selector, "#C8102E");
+    } else if (msg.type === "RESUME_RUN" && activeAssistResolver) {
+      const resolver = activeAssistResolver;
+      activeAssistResolver = null;
+      resolver({ type: "resume" });
+    } else if (msg.type === "RESOLVE_CHOICE" && activeAssistResolver) {
+      const resolver = activeAssistResolver;
+      activeAssistResolver = null;
+      resolver({ type: "choice", fieldFrom: msg.fieldFrom, choice: msg.choice });
+    }
   });
+  chrome.runtime.sendMessage(
+    { type: "RUNNER_READY", url: window.location.href, embedded: isEmbedded },
+    () => {
+      runAutofill().catch(() => {
+      });
+    }
+  );
 })();
 //# sourceMappingURL=runner.js.map

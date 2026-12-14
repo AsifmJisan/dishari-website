@@ -18,7 +18,7 @@ const AUTOFILL_STAGES = [
 function getStageIndex(status: string, trackingNumber?: string | null): number {
   if (trackingNumber) return 4
   if (status === 'completed') return 3
-  if (['waiting_captcha', 'waiting_otp', 'waiting_payment', 'needs_review'].includes(status)) return 2
+  if (['waiting_login', 'waiting_captcha', 'waiting_otp', 'waiting_payment', 'needs_review'].includes(status)) return 2
   if (status === 'filling') return 1
   return 0
 }

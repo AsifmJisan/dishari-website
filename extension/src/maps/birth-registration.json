@@ -13,7 +13,7 @@
       "titleEn": "Delivery Address & Office",
       "detect": {
         "selector": "#step-office.active",
-        "liveSelector": "TODO_SELECTOR",
+        "liveSelector": "#signup-step-1.active",
         "textIncludes": "নিবন্ধন কার্যালয়"
       },
       "fields": [
@@ -80,7 +80,7 @@
       ],
       "next": {
         "selector": "#btnNextStep1",
-        "liveSelector": "TODO_SELECTOR",
+        "liveSelector": "#brOfficeSelectionNextBtn",
         "autoClick": true
       }
     },
@@ -313,6 +313,7 @@
       }
     }
   ],
+  "neverClick": ["#btnFinalSubmit", "button[type='submit']", "input[type='submit']"],
   "success": {
     "detectSelector": "#step-confirmation.active #trackingNumber",
     "liveDetectSelector": "TODO_SELECTOR",

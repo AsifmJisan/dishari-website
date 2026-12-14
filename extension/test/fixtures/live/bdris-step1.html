@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="bn">
+  <body>
+    <form id="birth_application_form" action="/br/application" method="post">
+      <fieldset id="signup-step-1" class="form text-left active">
+        <label for="officeBirthplace">
+          <input type="radio" id="officeBirthplace" name="officeAddressType" value="BIRTHPLACE" />
+          জন্মস্থান
+        </label>
+        <label for="officePermanent">
+          <input type="radio" id="officePermanent" name="officeAddressType" value="PERMANENT" />
+          স্থায়ী ঠিকানা
+        </label>
+        <label for="bdMissionCheckbox">
+          <input type="checkbox" id="bdMissionCheckbox" />
+          বাংলাদেশ দূতাবাস
+        </label>
+        <select id="officeAddrCountry" name="officeAddrCountry">
+          <option value="-1">দেশ নির্বাচন করুন</option>
+          <option value="5643">CANADA</option>
+          <option value="5881">JAPAN</option>
+        </select>
+        <button id="brOfficeSelectionNextBtn" type="button">পরবর্তী</button>
+      </fieldset>
+    </form>
+  </body>
+</html>

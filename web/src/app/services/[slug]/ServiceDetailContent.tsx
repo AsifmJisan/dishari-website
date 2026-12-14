@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft,
@@ -28,12 +29,11 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { cn, CATEGORY_META } from '@/lib/utils'
-import { formatFeeDisplay, safeExternalUrl } from '@/lib/sanitize'
-import type { Service, ServiceCategory, CitizenDocument } from '@/types'
-import { fetchServiceBySlug, fetchDocuments, type UserProfile } from '@/lib/api'
+import type { Service, ServiceCategory, CitizenDocument, FillPlanMissingItem } from '@/types'
+import { fetchServiceBySlug, fetchDocuments, fetchFillPlan, type UserProfile } from '@/lib/api'
+import { getEmbedPortalConfig, isEmbedPortalEnabled } from '@/lib/embed-portal'
 import { useLanguage } from '@/lib/language-context'
 import { t } from '@/lib/translations'
-import ApplicationModal from '@/components/services/ApplicationModal'
 import AutofillPreflightModal from '@/components/services/AutofillPreflightModal'
 import SmartBagChecker from '@/components/services/SmartBagChecker'
 import ExtensionStatusBadge from '@/components/shared/ExtensionStatusBadge'
@@ -84,14 +84,17 @@ function formatProcessingTime(time: string, lang: 'bn' | 'en'): string {
 }
 
 export default function ServiceDetailContent({ slug }: { slug: string }) {
+  const router = useRouter()
   const { lang } = useLanguage()
   const [service, setService] = useState<Service | null>(null)
   const [loading, setLoading] = useState(true)
   const [checkedDocs, setCheckedDocs] = useState<Record<number, boolean>>({})
   const [user, setUser] = useState<UserProfile | null>(null)
   const [userDocs, setUserDocs] = useState<CitizenDocument[]>([])
-  const [showAppModal, setShowAppModal] = useState<boolean>(false)
   const [showAutofillModal, setShowAutofillModal] = useState<boolean>(false)
+  const [oneClickLoading, setOneClickLoading] = useState<boolean>(false)
+  const [inlineMissing, setInlineMissing] = useState<FillPlanMissingItem[] | null>(null)
+  const [inlineOverrides, setInlineOverrides] = useState<Record<string, string>>({})
 
   // Check login and fetch user documents
   useEffect(() => {
@@ -212,7 +215,6 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
 
   const getSubmissionLabel = (type: string) => {
     switch (type) {
-      case 'online_bot':
       case 'online':
         return t('servicesPage', 'subOnline', lang)
       case 'hybrid':
@@ -224,6 +226,49 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
     }
   }
 
+  const handlePrimaryApplyClick = async () => {
+    if (!service || !user) return
+    const automation = service.automation ?? 'guide'
+    const embedPolicy = service.embedPolicy ?? service.embed_policy ?? 'embed_ok'
+    const canEmbed =
+      automation === 'full' &&
+      embedPolicy === 'embed_ok' &&
+      isEmbedPortalEnabled() &&
+      Boolean(getEmbedPortalConfig(service.slug))
+
+    if (!canEmbed) {
+      setShowAutofillModal(true)
+      return
+    }
+
+    setOneClickLoading(true)
+    try {
+      const plan = await fetchFillPlan(service.slug, user.id || 1)
+      if (!plan.missing || plan.missing.length === 0) {
+        if (typeof window !== 'undefined') {
+          sessionStorage.removeItem('dishari_preflight_overrides')
+        }
+        router.push(`/services/${service.slug}/apply`)
+      } else {
+        setInlineMissing(plan.missing)
+      }
+    } catch {
+      router.push(`/services/${service.slug}/apply`)
+    } finally {
+      setOneClickLoading(false)
+    }
+  }
+
+  const handleInlineMissingSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!service) return
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('dishari_preflight_overrides', JSON.stringify(inlineOverrides))
+    }
+    setInlineMissing(null)
+    router.push(`/services/${service.slug}/apply`)
+  }
+
   const primaryTitle = lang === 'bn' ? service.name_bn : service.name_en
   const secondaryTitle = lang === 'bn' ? service.name_en : service.name_bn
   const departmentName = lang === 'bn' ? service.department_bn : service.department_en
@@ -233,8 +278,7 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
       ? lang === 'bn'
         ? 'বিনামূল্যে'
         : 'Free'
-      : formatFeeDisplay(service.fee)
-  const verifiedOfficialUrl = safeExternalUrl(service.official_url)
+      : `৳${service.fee}`
 
   return (
     <div className="min-h-screen bg-[#F5F6F8] text-neutral-900 font-sans pb-32">
@@ -297,11 +341,17 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
             {/* Source & Verification Box — Windows 10 flat tile */}
             <div className="border border-neutral-200 bg-white p-4 shrink-0 min-w-[210px] rounded-none">
               <span className="text-xs font-semibold text-neutral-600 block">
-                {lang === 'bn' ? 'সর্বশেষ যাচাই: ২০২৬-০৬-০১' : 'Last verified: 2026-06-01'}
+                {service.lastVerified || service.last_verified
+                  ? lang === 'bn'
+                    ? `সর্বশেষ যাচাই: ${service.lastVerified || service.last_verified}`
+                    : `Last verified: ${service.lastVerified || service.last_verified}`
+                  : lang === 'bn'
+                  ? 'সর্বশেষ যাচাই: TODO'
+                  : 'Last verified: TODO'}
               </span>
-              {verifiedOfficialUrl && (
+              {service.official_url && service.official_url !== '#' && (
                 <a
-                  href={verifiedOfficialUrl}
+                  href={service.official_url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#006A4E] hover:underline"
@@ -759,55 +809,89 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
               </a>
             )}
             {user ? (
-              <>
+              <div className="flex flex-col items-end">
                 <button
                   type="button"
-                  onClick={() => setShowAutofillModal(true)}
-                  className="border border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-900 px-4 h-[44px] font-bold text-xs sm:text-sm rounded-none transition-colors flex items-center gap-1.5 cursor-pointer"
+                  disabled={oneClickLoading}
+                  onClick={handlePrimaryApplyClick}
+                  className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] disabled:opacity-70 text-white px-5 sm:px-7 h-[44px] font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2 cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4 text-[#006A4E]" />
-                  <span>{lang === 'bn' ? 'অটো-ফিল শুরু করুন' : 'Start Autofill'}</span>
+                  <span>{oneClickLoading ? (lang === 'bn' ? 'প্রস্তুত হচ্ছে…' : 'Preparing…') : t('serviceDetail', 'applyBtn', lang)}</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowAppModal(true)}
-                  className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-5 sm:px-7 h-[44px] font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2 cursor-pointer"
+                <span className="hidden md:block text-[10px] text-neutral-600 mt-1 text-right max-w-xs leading-tight">
+                  {t('serviceDetail', 'applySubline', lang)}
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-col items-end">
+                <Link
+                  href="/login"
+                  className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-5 sm:px-7 h-[44px] font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2"
                 >
                   <span>{t('serviceDetail', 'applyBtn', lang)}</span>
                   <ArrowRight className="w-4 h-4" />
-                </button>
-              </>
-            ) : (
-              <Link
-                href="/login"
-                className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-5 sm:px-7 h-[44px] font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2"
-              >
-                <span>{t('serviceDetail', 'applyBtn', lang)}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+                </Link>
+                <span className="hidden md:block text-[10px] text-neutral-600 mt-1 text-right max-w-xs leading-tight">
+                  {t('serviceDetail', 'applySubline', lang)}
+                </span>
+              </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Guided Application Preparation Wizard Modal */}
-      <AnimatePresence>
-        {showAppModal && user && (
-          <ApplicationModal
-            service={service}
-            user={user}
-            userDocs={userDocs}
-            lang={lang}
-            onClose={() => setShowAppModal(false)}
-          />
-        )}
-      </AnimatePresence>
+      {/* Compact Inline Missing-Fields Prompt (only when red items block one-click start) */}
+      {inlineMissing && inlineMissing.length > 0 && (
+        <div className="fixed bottom-24 right-4 z-50 w-full max-w-md bg-white border-2 border-neutral-900 p-4 shadow-xl">
+          <div className="flex items-center justify-between border-b border-neutral-200 pb-2 mb-3">
+            <h3 className="text-sm font-bold text-neutral-900">
+              {lang === 'bn' ? 'শুরু করতে এই তথ্যগুলো প্রয়োজন' : 'Missing info needed to start'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setInlineMissing(null)}
+              className="text-xs text-neutral-500 hover:text-neutral-900 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <form onSubmit={handleInlineMissingSubmit} className="space-y-2.5">
+            {inlineMissing
+              .filter((m) => !m.field.startsWith('documents.'))
+              .map((m) => (
+                <div key={m.field}>
+                  <label className="block text-xs font-semibold text-neutral-800 mb-1">
+                    {lang === 'bn' ? m.labelBn : m.labelEn}
+                  </label>
+                  <input
+                    type={m.field.includes('dob') ? 'date' : 'text'}
+                    required
+                    placeholder={m.hint}
+                    value={inlineOverrides[m.field] ?? ''}
+                    onChange={(e) => setInlineOverrides((prev) => ({ ...prev, [m.field]: e.target.value }))}
+                    className="w-full border border-neutral-300 px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              ))}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="submit"
+                className="px-4 py-2 bg-[#006A4E] text-white text-xs font-bold uppercase cursor-pointer"
+              >
+                {lang === 'bn' ? 'এগিয়ে যান →' : 'Continue →'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
-      {/* Browser Extension Autofill Pre-flight Modal */}
+      {/* Unified Application & Autofill Pre-flight Modal */}
       {showAutofillModal && user && (
         <AutofillPreflightModal
           service={service}
           user={user}
+          userDocs={userDocs}
           lang={lang}
           onClose={() => setShowAutofillModal(false)}
         />

@@ -1,4 +1,4 @@
-import type { RuntimeMessage } from '../types/messages'
+import type { RunState, RuntimeMessage } from '../types/messages'
 import { validateStartFillPayload } from '../lib/security'
 
 function getExtensionVersion(): string {
@@ -16,17 +16,68 @@ function announceReady() {
   )
 }
 
+function sanitizeStateForWeb(state: RunState): RunState {
+  return {
+    ...state,
+    needsYou: state.needsYou
+      ? {
+          kind: state.needsYou.kind,
+          messageBn: state.needsYou.messageBn,
+          fieldFrom: state.needsYou.fieldFrom,
+          candidates: state.needsYou.candidates,
+        }
+      : null,
+  }
+}
+
 // Announce on load
 announceReady()
+
+chrome.runtime.onMessage.addListener((msg: RuntimeMessage) => {
+  if (msg.type === 'STATE_UPDATED') {
+    window.postMessage(
+      { type: 'DISHARI_STATE_UPDATED', state: sanitizeStateForWeb(msg.state) },
+      window.location.origin
+    )
+  } else if (msg.type === 'RUNNER_READY' && msg.embedded) {
+    window.postMessage(
+      { type: 'DISHARI_RUNNER_READY', embedded: true, frameId: msg.frameId ?? 0 },
+      window.location.origin
+    )
+  } else if (msg.type === 'SCROLL_IFRAME_INTO_VIEW') {
+    window.postMessage({ type: 'DISHARI_SCROLL_IFRAME' }, window.location.origin)
+  }
+})
 
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window) return
   if (event.origin !== window.location.origin) return
-  const data = event.data as { type?: string; payload?: unknown } | null
+  const data = event.data as { type?: string; payload?: any } | null
   if (!data || typeof data.type !== 'string') return
 
   if (data.type === 'DISHARI_PING_EXTENSION') {
     announceReady()
+    return
+  }
+
+  if (data.type === 'DISHARI_STOP_RUN') {
+    chrome.runtime.sendMessage({ type: 'STOP_RUN' } satisfies RuntimeMessage).catch(() => {})
+    return
+  }
+
+  if (data.type === 'DISHARI_RESUME_RUN') {
+    chrome.runtime.sendMessage({ type: 'RESUME_RUN' } satisfies RuntimeMessage).catch(() => {})
+    return
+  }
+
+  if (data.type === 'DISHARI_RESOLVE_CHOICE' && data.payload?.fieldFrom && data.payload?.choice) {
+    chrome.runtime
+      .sendMessage({
+        type: 'RESOLVE_CHOICE',
+        fieldFrom: String(data.payload.fieldFrom),
+        choice: String(data.payload.choice),
+      } satisfies RuntimeMessage)
+      .catch(() => {})
     return
   }
 

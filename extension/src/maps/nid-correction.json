@@ -1,0 +1,209 @@
+{
+  "service": "nid-correction",
+  "env": "mock",
+  "entryUrls": {
+    "mock": "http://localhost:3000/mock/nid/index.html",
+    "live": "https://services.nidw.gov.bd"
+  },
+  "steps": [
+    {
+      "id": "dashboard",
+      "stepNumber": 1,
+      "phase": "before_form",
+      "requiresLogin": true,
+      "titleBn": "ড্যাশবোর্ড থেকে সংশোধন ফর্ম",
+      "titleEn": "Navigate to Correction Form",
+      "detect": {
+        "selector": "#nid-dashboard",
+        "liveSelector": "TODO_SELECTOR"
+      },
+      "clickSelector": "#btn-go-correction",
+      "liveClickSelector": "TODO_SELECTOR",
+      "clickTextIncludes": "তথ্য সংশোধন",
+      "fields": []
+    },
+    {
+      "id": "correction",
+      "stepNumber": 2,
+      "phase": "form",
+      "requiresLogin": true,
+      "titleBn": "তথ্য সংশোধন",
+      "titleEn": "Edit Information",
+      "detect": {
+        "selector": "#nid-correction-form",
+        "liveSelector": "TODO_SELECTOR",
+        "textIncludes": "তথ্য সংশোধন"
+      },
+      "fields": [
+        {
+          "from": "new.nameBn",
+          "optionalKey": "name",
+          "enableSelector": "#chk-name",
+          "liveEnableSelector": "TODO_SELECTOR",
+          "selector": "#newNameBn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "নতুন নাম (বাংলায়)",
+          "labelEn": "New Name (Bangla)"
+        },
+        {
+          "from": "new.nameEn",
+          "optionalKey": "name",
+          "enableSelector": "#chk-name",
+          "liveEnableSelector": "TODO_SELECTOR",
+          "selector": "#newNameEn",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "নতুন নাম (ইংরেজিতে)",
+          "labelEn": "New Name (English)"
+        },
+        {
+          "from": "new.fatherName",
+          "optionalKey": "father_name",
+          "enableSelector": "#chk-father_name",
+          "liveEnableSelector": "TODO_SELECTOR",
+          "selector": "#newFatherName",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "পিতার সঠিক নাম",
+          "labelEn": "Correct Father's Name"
+        },
+        {
+          "from": "new.motherName",
+          "optionalKey": "mother_name",
+          "enableSelector": "#chk-mother_name",
+          "liveEnableSelector": "TODO_SELECTOR",
+          "selector": "#newMotherName",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "text",
+          "labelBn": "মাতার সঠিক নাম",
+          "labelEn": "Correct Mother's Name"
+        },
+        {
+          "from": "new.dob",
+          "optionalKey": "dob",
+          "enableSelector": "#chk-dob",
+          "liveEnableSelector": "TODO_SELECTOR",
+          "selector": "#newDob",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "date",
+          "labelBn": "সঠিক জন্ম তারিখ",
+          "labelEn": "Correct Date of Birth",
+          "format": "YYYY-MM-DD"
+        },
+        {
+          "from": "new.bloodGroup",
+          "optionalKey": "blood_group",
+          "enableSelector": "#chk-blood_group",
+          "liveEnableSelector": "TODO_SELECTOR",
+          "selector": "#newBloodGroup",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "select",
+          "labelBn": "সঠিক রক্তের গ্রুপ",
+          "labelEn": "Correct Blood Group"
+        },
+        {
+          "from": "new.address",
+          "optionalKey": "address",
+          "enableSelector": "#chk-address",
+          "liveEnableSelector": "TODO_SELECTOR",
+          "selector": "#newAddress",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "textarea",
+          "labelBn": "নতুন ঠিকানা",
+          "labelEn": "New Address"
+        }
+      ],
+      "next": {
+        "selector": "#btn-next-docs",
+        "liveSelector": "TODO_SELECTOR",
+        "autoClick": true
+      }
+    },
+    {
+      "id": "documents",
+      "stepNumber": 3,
+      "phase": "form",
+      "requiresLogin": true,
+      "titleBn": "কাগজপত্র আপলোড",
+      "titleEn": "Upload Documents",
+      "detect": {
+        "selector": "#nid-documents-step",
+        "liveSelector": "TODO_SELECTOR"
+      },
+      "fields": [
+        {
+          "from": "documents.supporting_doc",
+          "selector": "#supportingDocFile",
+          "liveSelector": "TODO_SELECTOR",
+          "type": "file",
+          "labelBn": "সহায়ক প্রমাণপত্র",
+          "labelEn": "Supporting Document"
+        }
+      ],
+      "next": {
+        "selector": "#btn-next-fee",
+        "liveSelector": "TODO_SELECTOR",
+        "autoClick": true
+      }
+    },
+    {
+      "id": "review",
+      "stepNumber": 4,
+      "phase": "form",
+      "requiresLogin": true,
+      "final": true,
+      "titleBn": "ফি ও চূড়ান্ত পর্যালোচনা",
+      "titleEn": "Fee & Review",
+      "detect": {
+        "selector": "#nid-review-step",
+        "liveSelector": "TODO_SELECTOR"
+      },
+      "fields": []
+    }
+  ],
+  "checkpoints": [
+    {
+      "type": "login",
+      "detect": {
+        "selector": "#nid-login-form",
+        "liveSelector": "TODO_SELECTOR"
+      }
+    },
+    {
+      "type": "otp",
+      "detect": {
+        "selector": "#nid-otp-form",
+        "liveSelector": "TODO_SELECTOR"
+      }
+    },
+    {
+      "type": "face_verification",
+      "detect": {
+        "selector": "#nid-face-verify",
+        "liveSelector": "TODO_SELECTOR",
+        "textIncludes": "NID Wallet"
+      }
+    },
+    {
+      "type": "payment",
+      "detect": {
+        "selector": "#nid-fee-step",
+        "liveSelector": "TODO_SELECTOR"
+      }
+    },
+    {
+      "type": "review_submit",
+      "detect": {
+        "selector": "#btn-final-submit",
+        "liveSelector": "TODO_SELECTOR"
+      }
+    }
+  ],
+  "neverClick": ["#btn-final-submit", "#btn-pay-fee", "button[type='submit']", "input[type='submit']"],
+  "success": {
+    "detectSelector": "#nid-confirmation",
+    "liveDetectSelector": "TODO_SELECTOR",
+    "trackingRegex": "NID-[0-9]{4}-[0-9]{4,8}"
+  }
+}

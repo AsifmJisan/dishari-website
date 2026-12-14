@@ -27,10 +27,18 @@ export async function initDatabase() {
         verified_at TIMESTAMP WITH TIME ZONE,
         effective_date DATE,
         last_reviewer VARCHAR(100),
+        automation VARCHAR(20) NOT NULL DEFAULT 'guide',
+        embed_policy VARCHAR(20) NOT NULL DEFAULT 'embed_ok',
+        last_verified VARCHAR(50),
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
 
+      ALTER TABLE services ADD COLUMN IF NOT EXISTS automation VARCHAR(20) NOT NULL DEFAULT 'guide';
+      ALTER TABLE services ADD COLUMN IF NOT EXISTS embed_policy VARCHAR(20) NOT NULL DEFAULT 'embed_ok';
+      ALTER TABLE services ADD COLUMN IF NOT EXISTS last_verified VARCHAR(50);
+
+      CREATE INDEX IF NOT EXISTS idx_services_slug ON services(slug);
       CREATE INDEX IF NOT EXISTS idx_services_category ON services(category);
 
       ALTER TABLE services ADD COLUMN IF NOT EXISTS source_reference TEXT;

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NID Service Portal (Mock) — বাংলাদেশ নির্বাচন কমিশন</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f3f4f6; margin: 0; color: #111827; }
+    header { background: #006A4E; color: #fff; padding: 14px 20px; border-bottom: 3px solid #004D38; }
+    header h1 { margin: 0; font-size: 18px; }
+    header p { margin: 2px 0 0; font-size: 12px; opacity: 0.9; }
+    main { max-width: 720px; margin: 24px auto; background: #fff; border: 1px solid #d1d5db; padding: 24px; }
+    .hidden { display: none !important; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    input[type="text"], input[type="password"], input[type="date"], select, textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid #9ca3af; font-size: 14px;
+    }
+    .btn { background: #006A4E; color: #fff; border: none; padding: 10px 18px; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .btn-secondary { background: #fff; color: #111827; border: 1px solid #9ca3af; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .item-box { border: 1px solid #e5e7eb; padding: 12px; margin-bottom: 10px; background: #f9fafb; }
+    .item-fields { margin-top: 10px; padding-left: 16px; border-left: 3px solid #006A4E; }
+    .error-banner { background: #fef2f2; border: 1px solid #ef4444; color: #991b1b; padding: 10px; font-size: 13px; margin-bottom: 12px; }
+    .badge { display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>বাংলাদেশ নির্বাচন কমিশন — NID অনলাইন সেবা (Mock)</h1>
+    <p>services.nidw.gov.bd (Test Environment)</p>
+  </header>
+
+  <main>
+    <!-- 1. Login -->
+    <section id="nid-login-form">
+      <h2>নাগরিক লগইন</h2>
+      <div class="field">
+        <label for="loginNid">এনআইডি নম্বর (NID)</label>
+        <input id="loginNid" type="text" placeholder="1990269123456" />
+      </div>
+      <div class="field">
+        <label for="loginDob">জন্ম তারিখ</label>
+        <input id="loginDob" type="date" />
+      </div>
+      <div class="field">
+        <label for="loginPassword">পাসওয়ার্ড</label>
+        <input id="loginPassword" type="password" placeholder="••••••••" />
+      </div>
+      <button id="btn-login-submit" type="button" class="btn">লগইন করুন</button>
+    </section>
+
+    <!-- 2. OTP -->
+    <section id="nid-otp-form" class="hidden">
+      <h2>ওটিপি (OTP) যাচাই</h2>
+      <p>আপনার নিবন্ধিত মোবাইলে পাঠানো ৬ ডিজিটের ওটিপি কোড দিন।</p>
+      <div class="field">
+        <label for="otpCode">OTP কোড</label>
+        <input id="otpCode" type="text" placeholder="123456" />
+      </div>
+      <button id="btn-otp-submit" type="button" class="btn">OTP যাচাই করুন</button>
+    </section>
+
+    <!-- 3. Face Verification -->
+    <section id="nid-face-verify" class="hidden">
+      <h2>NID Wallet ফেস ভেরিফিকেশন</h2>
+      <p>NID Wallet অ্যাপের মাধ্যমে আপনার মুখমণ্ডল যাচাই সম্পন্ন করুন।</p>
+      <button id="btn-face-continue" type="button" class="btn">ফেস ভেরিফিকেশন সম্পন্ন করুন</button>
+    </section>
+
+    <!-- 4. Dashboard -->
+    <section id="nid-dashboard" class="hidden">
+      <span class="badge">লগইন সফল</span>
+      <h2>নাগরিক ড্যাশবোর্ড</h2>
+      <p>আপনার এনআইডি প্রোফাইল থেকে নিচের সেবাটি বেছে নিন:</p>
+      <button id="btn-go-correction" type="button" class="btn">তথ্য সংশোধন</button>
+    </section>
+
+    <!-- 5. Correction Form -->
+    <section id="nid-correction-form" class="hidden">
+      <h2>তথ্য সংশোধন ফর্ম</h2>
+      <div id="hard-error-banner" class="error-banner hidden">
+        অনুগ্রহ করে সংশোধিত তথ্য পুনরায় যাচাই করে আবার চেষ্টা করুন।
+      </div>
+
+      <div class="item-box">
+        <label><input id="chk-name" type="checkbox" /> নাম সংশোধন (বাংলা / ইংরেজি)</label>
+        <div id="grp-name" class="item-fields hidden">
+          <div class="field">
+            <label for="newNameBn">নতুন নাম (বাংলায়)</label>
+            <input id="newNameBn" type="text" />
+          </div>
+          <div class="field">
+            <label for="newNameEn">নতুন নাম (ইংরেজিতে)</label>
+            <input id="newNameEn" type="text" />
+          </div>
+        </div>
+      </div>
+
+      <div class="item-box">
+        <label><input id="chk-father_name" type="checkbox" /> পিতার নাম সংশোধন</label>
+        <div id="grp-father_name" class="item-fields hidden">
+          <div class="field">
+            <label for="newFatherName">পিতার সঠিক নাম</label>
+            <input id="newFatherName" type="text" />
+          </div>
+        </div>
+      </div>
+
+      <div class="item-box">
+        <label><input id="chk-mother_name" type="checkbox" /> মাতার নাম সংশোধন</label>
+        <div id="grp-mother_name" class="item-fields hidden">
+          <div class="field">
+            <label for="newMotherName">মাতার সঠিক নাম</label>
+            <input id="newMotherName" type="text" />
+          </div>
+        </div>
+      </div>
+
+      <div class="item-box">
+        <label><input id="chk-dob" type="checkbox" /> জন্ম তারিখ সংশোধন</label>
+        <div id="grp-dob" class="item-fields hidden">
+          <div class="field">
+            <label for="newDob">সঠিক জন্ম তারিখ</label>
+            <input id="newDob" type="date" />
+          </div>
+        </div>
+      </div>
+
+      <div class="item-box">
+        <label><input id="chk-blood_group" type="checkbox" /> রক্তের গ্রুপ সংশোধন</label>
+        <div id="grp-blood_group" class="item-fields hidden">
+          <div class="field">
+            <label for="newBloodGroup">সঠিক রক্তের গ্রুপ</label>
+            <select id="newBloodGroup">
+              <option value="">নির্বাচন করুন</option>
+              <option value="A+">A+</option>
+              <option value="B+">B+</option>
+              <option value="O+">O+</option>
+              <option value="AB+">AB+</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="item-box">
+        <label><input id="chk-address" type="checkbox" /> ঠিকানা সংশোধন</label>
+        <div id="grp-address" class="item-fields hidden">
+          <div class="field">
+            <label for="newAddress">নতুন ঠিকানা</label>
+            <textarea id="newAddress" rows="2"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-next-docs" type="button" class="btn">পরবর্তী (কাগজপত্র)</button>
+    </section>
+
+    <!-- 6. File Upload -->
+    <section id="nid-documents-step" class="hidden">
+      <h2>সহায়ক কাগজপত্র আপলোড</h2>
+      <div class="field">
+        <label for="supportingDocFile">সহায়ক প্রমাণপত্র (এসএসসি / জন্ম সনদ)</label>
+        <input id="supportingDocFile" type="file" />
+      </div>
+      <button id="btn-next-fee" type="button" class="btn">পরবর্তী (ফি)</button>
+    </section>
+
+    <!-- 7. Fee Payment -->
+    <section id="nid-fee-step" class="hidden">
+      <h2>সংশোধন ফি পরিশোধ (২৩০ টাকা)</h2>
+      <p>বিকাশ / রকেট / নেক্সাস পে দিয়ে ২৩০ টাকা পরিশোধ করুন।</p>
+      <button id="btn-pay-fee" type="button" class="btn">ফি পরিশোধ করুন (২৩০ টাকা)</button>
+    </section>
+
+    <!-- 8. Review & Submit -->
+    <section id="nid-review-step" class="hidden">
+      <h2>চূড়ান্ত পর্যালোচনা</h2>
+      <p>সব তথ্য সঠিক থাকলে নিচের বোতামে ক্লিক করে আবেদন জমা দিন।</p>
+      <button id="btn-final-submit" type="button" class="btn">আবেদন জমা দিন</button>
+    </section>
+
+    <!-- 9. Confirmation -->
+    <section id="nid-confirmation" class="hidden">
+      <span class="badge">আবেদন গৃহীত হয়েছে</span>
+      <h2>ধন্যবাদ! আপনার NID সংশোধন আবেদন জমা হয়েছে।</h2>
+      <p>ট্র্যাকিং / প্রাপ্তি স্বীকার নম্বর: <strong id="ack-number">NID-2026-849201</strong></p>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
