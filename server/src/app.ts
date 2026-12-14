@@ -524,7 +524,11 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
         status: 'ocr_extracted',
         requiresReview: true,
         source: 'local-tesseract',
+        cached: Boolean(jsOcr.cached),
         confidence: jsOcr.document.confidence ?? 0,
+        processingMs: jsOcr.document.processing_ms,
+        qualityWarnings: jsOcr.document.quality_warnings ?? [],
+        fields: jsOcr.document.fields ?? {},
         document: jsOcr.document,
       })
     } catch {

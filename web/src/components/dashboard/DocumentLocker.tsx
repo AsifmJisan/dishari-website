@@ -159,12 +159,15 @@ const FIELD_LABELS: Record<string, { bn: string; en: string }> = {
   candidate_name: { bn: 'শিক্ষার্থীর নাম', en: 'Candidate Name' },
   id_number: { bn: 'পরিচয়পত্র / নিবন্ধন নং', en: 'ID / Registry Number' },
   nid_number: { bn: 'এনআইডি নম্বর', en: 'NID Number' },
+  passport_number: { bn: 'পাসপোর্ট নম্বর', en: 'Passport Number' },
+  nationality: { bn: 'জাতীয়তা', en: 'Nationality' },
   br_number: { bn: 'জন্ম নিবন্ধন নম্বর', en: 'Birth Reg Number' },
   tin_number: { bn: 'টিআইএন নম্বর', en: 'e-TIN Number' },
   roll: { bn: 'রোল নম্বর', en: 'Roll Number' },
   reg_no: { bn: 'রেজিস্ট্রেশন নম্বর', en: 'Registration No' },
   board: { bn: 'শিক্ষা বোর্ড', en: 'Education Board' },
   exam_name: { bn: 'পরীক্ষার নাম', en: 'Examination Name' },
+  passing_year: { bn: 'পাশের সাল', en: 'Passing Year' },
   institution: { bn: 'প্রতিষ্ঠান / নিবন্ধন কার্যালয়', en: 'Institution / Office' },
   dob: { bn: 'জন্মতারিখ', en: 'Date of Birth' },
   blood_group: { bn: 'রক্তের গ্রুপ', en: 'Blood Group' },
@@ -176,9 +179,66 @@ const FIELD_LABELS: Record<string, { bn: string; en: string }> = {
   owner_name: { bn: 'স্বত্বাধিকারীর নাম', en: 'Owner Name' },
   issue_date: { bn: 'ইস্যু তারিখ', en: 'Issue Date' },
   registration_date: { bn: 'নিবন্ধন তারিখ', en: 'Registration Date' },
-  valid_till: { bn: 'মেয়াদ', en: 'Valid Till' },
+  valid_till: { bn: 'মেয়াদ উত্তীর্ণ', en: 'Expiry / Valid Till' },
   status: { bn: 'স্থিতি', en: 'Status' },
   verified_source: { bn: 'যাচাই উৎস', en: 'Verification Source' },
+}
+
+const INTERNAL_OCR_META_KEYS = new Set([
+  'raw_text',
+  'fields',
+  'quality_warnings',
+  'mrz_mismatches',
+  'preprocessing_strategy',
+  'processing_ms',
+  'mrz_line1',
+  'mrz_line2',
+  'mrz_valid',
+  'confidence',
+  'verified_source',
+])
+
+interface OcrFieldMeta {
+  value: string
+  rawValue?: string
+  confidence: number
+  status: 'verified' | 'needs_verification' | 'low_confidence' | 'invalid'
+  verified: boolean
+  warnings?: string[]
+  userCorrected?: boolean
+}
+
+function getFieldStatusBadge(status: OcrFieldMeta['status'] | undefined, isBn: boolean, userCorrected?: boolean) {
+  if (userCorrected) {
+    return {
+      text: isBn ? 'ব্যবহারকারী সংশোধিত' : 'User Verified',
+      className: 'bg-emerald-50 text-[#006A4E] border-emerald-300',
+    }
+  }
+  switch (status) {
+    case 'verified':
+      return {
+        text: isBn ? 'যাচাইকৃত' : 'Verified',
+        className: 'bg-emerald-50 text-[#006A4E] border-emerald-300',
+      }
+    case 'needs_verification':
+      return {
+        text: isBn ? 'যাচাই প্রয়োজন' : 'Needs Verification',
+        className: 'bg-amber-50 text-amber-800 border-amber-300',
+      }
+    case 'low_confidence':
+      return {
+        text: isBn ? 'কম নির্ভুলতা' : 'Low Confidence',
+        className: 'bg-orange-50 text-orange-800 border-orange-300',
+      }
+    case 'invalid':
+      return {
+        text: isBn ? 'ত্রুটি / অমিল' : 'Invalid / Check',
+        className: 'bg-red-50 text-[#C8102E] border-red-300',
+      }
+    default:
+      return null
+  }
 }
 
 function autoDetectDocType(meta?: Record<string, any> | null): DocType | null {
@@ -428,7 +488,29 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
   }
 
   const handleFieldChange = (key: string, val: string) => {
-    setScannedMeta((prev) => ({ ...(prev || {}), [key]: val }))
+    setScannedMeta((prev) => {
+      const base = prev || {}
+      const prevFields = (base.fields && typeof base.fields === 'object' ? base.fields : {}) as Record<string, OcrFieldMeta>
+      const existingField = prevFields[key]
+      const updatedFields = existingField
+        ? {
+            ...prevFields,
+            [key]: {
+              ...existingField,
+              value: val,
+              status: 'verified' as const,
+              verified: true,
+              userCorrected: true,
+              warnings: undefined,
+            },
+          }
+        : prevFields
+      return {
+        ...base,
+        [key]: val,
+        ...(existingField ? { fields: updatedFields } : {}),
+      }
+    })
   }
 
   const handleConfirmSave = async () => {
@@ -1300,17 +1382,29 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
                   {inspectedDoc.extracted_meta && Object.keys(inspectedDoc.extracted_meta).length > 0 ? (
                     <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
                       {Object.entries(inspectedDoc.extracted_meta).map(([key, val]) => {
-                        if (key === 'raw_text') return null
+                        if (INTERNAL_OCR_META_KEYS.has(key) || val === null || val === undefined || typeof val === 'object') return null
                         const label = FIELD_LABELS[key] ? (isBn ? FIELD_LABELS[key].bn : FIELD_LABELS[key].en) : key
                         const isCopied = copiedKey === key
+                        const fieldMeta = (inspectedDoc.extracted_meta?.fields as Record<string, OcrFieldMeta> | undefined)?.[key]
+                        const badge = getFieldStatusBadge(fieldMeta?.status, isBn, fieldMeta?.userCorrected)
 
                         return (
                           <div
                             key={key}
                             className="p-2 border border-neutral-200 bg-neutral-50/70 hover:bg-emerald-50/40 transition-colors flex items-center justify-between gap-2"
                           >
-                            <div className="min-w-0">
-                              <span className="text-[10px] font-mono text-neutral-500 block">{label}</span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[10px] font-mono text-neutral-500">{label}</span>
+                                {badge && (
+                                  <span className={cn('text-[9px] font-mono px-1 border', badge.className)}>
+                                    {badge.text}
+                                    {typeof fieldMeta?.confidence === 'number' && !fieldMeta.userCorrected
+                                      ? ` · ${Math.round(fieldMeta.confidence * 100)}%`
+                                      : ''}
+                                  </span>
+                                )}
+                              </div>
                               <span className="font-mono text-xs font-bold text-neutral-900 truncate block">
                                 {String(val)}
                               </span>
@@ -1525,7 +1619,7 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
                     <div className="space-y-2">
                       {lightboxDoc.extracted_meta &&
                         Object.entries(lightboxDoc.extracted_meta).map(([key, val]) => {
-                          if (key === 'raw_text') return null
+                          if (INTERNAL_OCR_META_KEYS.has(key) || val === null || val === undefined || typeof val === 'object') return null
                           const label = FIELD_LABELS[key] ? (isBn ? FIELD_LABELS[key].bn : FIELD_LABELS[key].en) : key
                           const isCopied = copiedKey === `lb-${key}`
 
@@ -1709,21 +1803,97 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
                     )}
                   </div>
 
+                  {/* Quality, Confidence & MRZ Verification Banners */}
+                  {Array.isArray(scannedMeta?.mrz_mismatches) && scannedMeta.mrz_mismatches.length > 0 && (
+                    <div className="p-3 border border-red-300 bg-red-50 text-[#C8102E] text-xs space-y-1">
+                      <div className="font-bold flex items-center gap-1.5">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>
+                          {isBn
+                            ? 'পাসপোর্ট MRZ অমিল শনাক্ত হয়েছে — অনুগ্রহ করে নথির সাথে মিলিয়ে সংশোধন করুন:'
+                            : 'Passport MRZ mismatch detected — please verify against your passport:'}
+                        </span>
+                      </div>
+                      <ul className="list-disc pl-5 font-mono text-[11px] space-y-0.5">
+                        {scannedMeta.mrz_mismatches.map((msg: string, idx: number) => (
+                          <li key={idx}>{msg}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {scannedMeta?.mrz_valid === true && !(Array.isArray(scannedMeta?.mrz_mismatches) && scannedMeta.mrz_mismatches.length > 0) && (
+                    <div className="p-2.5 border border-emerald-300 bg-emerald-50 text-[#006A4E] text-xs font-semibold flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isBn
+                          ? 'পাসপোর্ট ICAO 9303 MRZ চেক-ডিজিট সফলভাবে যাচাই হয়েছে।'
+                          : 'Passport ICAO 9303 MRZ check digits verified.'}
+                      </span>
+                    </div>
+                  )}
+
+                  {Array.isArray(scannedMeta?.quality_warnings) && scannedMeta.quality_warnings.length > 0 && (
+                    <div className="p-2.5 border border-amber-300 bg-amber-50 text-amber-900 text-xs space-y-1">
+                      <div className="font-bold flex items-center gap-1.5">
+                        <Info className="w-4 h-4 shrink-0 text-amber-700" />
+                        <span>{isBn ? 'ছবির মান সতর্কতা' : 'Image Quality Notice'}</span>
+                      </div>
+                      <ul className="list-disc pl-5 text-[11px] space-y-0.5">
+                        {scannedMeta.quality_warnings.map((w: string, idx: number) => (
+                          <li key={idx}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[45vh] overflow-y-auto p-1">
                     {scannedMeta && Object.entries(scannedMeta).map(([key, val]) => {
-                      if (key === 'raw_text') return null
+                      if (INTERNAL_OCR_META_KEYS.has(key) || val === null || val === undefined || typeof val === 'object') return null
                       const label = FIELD_LABELS[key] ? (isBn ? FIELD_LABELS[key].bn : FIELD_LABELS[key].en) : key
+                      const fieldMeta = (scannedMeta.fields as Record<string, OcrFieldMeta> | undefined)?.[key]
+                      const badge = getFieldStatusBadge(fieldMeta?.status, isBn, fieldMeta?.userCorrected)
+                      const isUncertain =
+                        fieldMeta && !fieldMeta.userCorrected && fieldMeta.status !== 'verified'
+
                       return (
                         <div key={key}>
-                          <label className="block text-[11px] font-mono text-neutral-600 mb-1">
-                            {label}
-                          </label>
+                          <div className="flex items-center justify-between gap-1 mb-1">
+                            <label className="block text-[11px] font-mono text-neutral-600 truncate">
+                              {label}
+                            </label>
+                            {badge && (
+                              <span
+                                className={cn(
+                                  'text-[9px] font-mono font-bold px-1.5 py-0.5 border shrink-0',
+                                  badge.className
+                                )}
+                              >
+                                {badge.text}
+                                {typeof fieldMeta?.confidence === 'number' && !fieldMeta.userCorrected
+                                  ? ` (${Math.round(fieldMeta.confidence * 100)}%)`
+                                  : ''}
+                              </span>
+                            )}
+                          </div>
                           <input
                             type="text"
                             value={String(val || '')}
                             onChange={(e) => handleFieldChange(key, e.target.value)}
-                            className="w-full p-2 border border-neutral-300 bg-white font-mono text-xs text-neutral-900 rounded-none focus:outline-none focus:border-[#006A4E]"
+                            className={cn(
+                              'w-full p-2 border bg-white font-mono text-xs text-neutral-900 rounded-none focus:outline-none',
+                              fieldMeta?.status === 'invalid' && !fieldMeta.userCorrected
+                                ? 'border-red-400 focus:border-red-600 bg-red-50/30'
+                                : isUncertain
+                                  ? 'border-amber-400 focus:border-amber-600 bg-amber-50/20'
+                                  : 'border-neutral-300 focus:border-[#006A4E]'
+                            )}
                           />
+                          {isUncertain && fieldMeta?.warnings && fieldMeta.warnings.length > 0 && (
+                            <p className="mt-1 text-[10px] text-amber-800 leading-snug">
+                              {fieldMeta.warnings[0]}
+                            </p>
+                          )}
                         </div>
                       )
                     })}
