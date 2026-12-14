@@ -474,3 +474,102 @@ export async function fetchFillSession(taskId: string): Promise<{
   }
   return res.json()
 }
+
+export interface UserProfile {
+  id?: number
+  full_name: string
+  phone: string
+  email?: string | null
+  citizen_id: string
+  role?: 'citizen' | 'admin'
+}
+
+function getAuthCsrfToken(): string | null {
+  if (typeof document === 'undefined') return null
+  const match = document.cookie.match(/(?:^|;\s*)dishari_csrf=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : null
+}
+
+function buildAuthHeaders(json = true, includeCsrf = false): Record<string, string> {
+  const headers: Record<string, string> = {}
+  if (json) headers['Content-Type'] = 'application/json'
+  if (includeCsrf) {
+    const csrf = getAuthCsrfToken()
+    if (csrf) headers['x-csrf-token'] = csrf
+  }
+  return headers
+}
+
+export async function fetchCurrentUser(): Promise<UserProfile | null> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/me`, {
+      credentials: 'include',
+      cache: 'no-store',
+    })
+    if (!res.ok) return null
+    const json = await res.json()
+    return json?.user ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function logoutUser(): Promise<{ success: boolean }> {
+  try {
+    await fetch(`${API_BASE}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: buildAuthHeaders(false, true),
+    })
+  } catch {
+    // Always clear client state even if server is unreachable
+  } finally {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('dishari_auth_change'))
+    }
+  }
+  return { success: true }
+}
+
+export async function loginAdmin(adminKey: string): Promise<{
+  success: boolean
+  error?: string
+  expiresAt?: string
+}> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/admin/login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: buildAuthHeaders(true, false),
+      body: JSON.stringify({ adminKey }),
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      return { success: false, error: json.error || 'Admin login failed' }
+    }
+    return { success: true, expiresAt: json.expiresAt }
+  } catch {
+    return { success: false, error: 'Network error' }
+  }
+}
+
+export async function updateUserProfile(data: {
+  fullName?: string
+  email?: string | null
+}): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
+  try {
+    const res = await fetch(`${API_BASE}/users/me`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: buildAuthHeaders(true, true),
+      body: JSON.stringify(data),
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      return { success: false, error: json.error || 'Failed to update profile' }
+    }
+    return { success: true, user: json.user }
+  } catch {
+    return { success: false, error: 'Network error' }
+  }
+}
