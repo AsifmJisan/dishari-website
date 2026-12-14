@@ -6,7 +6,7 @@ import { pool } from './db.js'
 import { initDatabase } from './schema.js'
 import { runJavaScriptOCR, parseDocumentText } from './ocrEngine.js'
 import { parseAdmitCardFields, initResultSession, fetchResultWithCaptcha, parseResultHtml } from './resultFetcher.js'
-import { getDocsConfig, setDocsConfig, isDocsAccessible } from './docsConfig.js'
+import { getDocsConfig, updateDocsConfig, isDocsAccessibleFromConfig } from './docsConfig.js'
 import { buildFillPlanForService, getServiceFillDef } from './services/index.js'
 import { signScopedToken, verifyScopedToken } from './fillTokens.js'
 import { handleJonobondhuChat, MAX_USER_MESSAGE_CHARS } from './chat/handler.js'
@@ -697,7 +697,7 @@ app.post('/api/result/scan-admit-card', async (req, res) => {
     const hasRequiredFields = !scanResult.missing.includes('roll') && !scanResult.missing.includes('registration')
     if (hasRequiredFields) {
       try {
-        const sessionData = await initResultSession(scanResult.found)
+        const sessionData = await initResultSession(scanResult.found, (req as any).user?.id ?? 0)
         return res.json({
           scanResult,
           sessionId: sessionData.sessionId,
@@ -736,7 +736,7 @@ app.post('/api/result/hsc/init', async (req, res) => {
     }
 
     const fields = { roll, registration, examYear, board, examType, group }
-    const sessionData = await initResultSession(fields)
+    const sessionData = await initResultSession(fields, (req as any).user?.id ?? 0)
 
     return res.json({
       success: true,
@@ -874,20 +874,20 @@ app.post('/api/chat/jonobondhu/stream', async (req, res) => {
 // ─── /docs Access Control API ──────────────────────────────────────────────
 
 // GET /api/docs/config — public endpoint, returns visibility status + schedule
-app.get('/api/docs/config', (req, res) => {
-  const config = getDocsConfig()
-  res.json({ ...config, isAccessible: isDocsAccessible() })
+app.get('/api/docs/config', async (req, res) => {
+  const config = await getDocsConfig(pool)
+  res.json({ ...config, isAccessible: isDocsAccessibleFromConfig(config) })
 })
 
 // PUT /api/docs/config — admin-only (simple secret key check via header)
-app.put('/api/docs/config', (req, res) => {
+app.put('/api/docs/config', async (req, res) => {
   const adminKey = req.headers['x-admin-key']
   if (adminKey !== (process.env.DOCS_ADMIN_KEY || 'dishari-admin-2026')) {
     return res.status(403).json({ error: 'Forbidden' })
   }
   const { isPublic, startDate, endDate } = req.body
-  setDocsConfig({ isPublic, startDate, endDate })
-  res.json({ success: true, config: getDocsConfig() })
+  const config = await updateDocsConfig(pool, { isPublic, startDate, endDate })
+  res.json({ success: true, config })
 })
 
 // GET /api/docs/stats — returns live stats from DB for /docs page

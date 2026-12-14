@@ -2,6 +2,7 @@ import { buildFillPlanForService, type BuildPlanParams, type FillPlanResponse } 
 
 export { transliterateBnToEn } from './services/birth-registration.js'
 export * from './services/types.js'
+export const SUPPORTED_AUTOFILL_SERVICES = new Set(['birth-registration', 'nid-correction'])
 
 export function buildFillPlan(
   params: BuildPlanParams & { serviceSlug: string }
