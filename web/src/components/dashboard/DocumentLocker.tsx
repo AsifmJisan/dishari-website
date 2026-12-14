@@ -207,35 +207,23 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
   const isBn = lang === 'bn'
   const [profileRefreshKey, setProfileRefreshKey] = useState(0)
 
-  // Persistent optimistic local documents state
-  const [localDocs, setLocalDocs] = useState<CitizenDocument[]>(() => {
-    if (documents && documents.length > 0) return documents
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem('dishari_cached_docs')
-        if (cached) {
-          const parsed = JSON.parse(cached)
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed
-        }
-      } catch {}
-    }
-    return []
-  })
+  // Server-authoritative documents state (never restores deleted docs from stale localStorage)
+  const [localDocs, setLocalDocs] = useState<CitizenDocument[]>(() => documents ?? [])
+  const [deletingIds, setDeletingIds] = useState<Set<number>>(new Set())
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<number[] | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (documents && documents.length > 0) {
-      setLocalDocs(documents)
-    } else if (typeof window !== 'undefined') {
+    // Purge any legacy localStorage document cache so deleted docs can never be restored
+    if (typeof window !== 'undefined') {
       try {
-        const cached = localStorage.getItem('dishari_cached_docs')
-        if (cached) {
-          const parsed = JSON.parse(cached)
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setLocalDocs(parsed)
-          }
-        }
+        localStorage.removeItem('dishari_cached_docs')
       } catch {}
     }
+  }, [])
+
+  useEffect(() => {
+    setLocalDocs(documents ?? [])
   }, [documents])
 
   // Google Drive Style Controls
@@ -495,25 +483,99 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
     }
   }
 
-  const handleDelete = async (id: number) => {
-    if (!confirm(isBn ? 'আপনি কি নিশ্চিতভাবে এই নথিটি মুছে ফেলতে চান?' : 'Are you sure you want to delete this document?')) {
-      return
-    }
-    setLocalDocs((prev) => prev.filter((d) => d.id !== id))
-    if (inspectedDoc?.id === id) {
-      setInspectedDoc(null)
-    }
-    if (lightboxDoc?.id === id) {
-      setLightboxDoc(null)
-    }
-    setSelectedIds((prev) => {
+  const handleDelete = (id: number) => {
+    if (deletingIds.has(id)) return
+    setDeleteError(null)
+    setPendingDeleteIds([id])
+  }
+
+  const handleBulkDelete = () => {
+    const idsToDelete = Array.from(selectedIds).filter((id) => !deletingIds.has(id))
+    if (idsToDelete.length === 0) return
+    setDeleteError(null)
+    setPendingDeleteIds(idsToDelete)
+  }
+
+  const executeConfirmedDelete = async () => {
+    if (!pendingDeleteIds || pendingDeleteIds.length === 0) return
+    const idsToDelete = [...pendingDeleteIds]
+
+    // Lock these IDs to prevent duplicate concurrent delete requests
+    setDeletingIds((prev) => {
       const next = new Set(prev)
-      next.delete(id)
+      idsToDelete.forEach((id) => next.add(id))
       return next
     })
-    await deleteDocument(id)
-    showToast(isBn ? 'নথিটি মুছে ফেলা হয়েছে' : 'Document deleted')
-    onRefresh()
+    setDeleteError(null)
+
+    const deletedSuccessfully: number[] = []
+    let failedCount = 0
+
+    try {
+      for (const id of idsToDelete) {
+        const res = await deleteDocument(id)
+        if (res.success) {
+          deletedSuccessfully.push(id)
+        } else {
+          failedCount += 1
+        }
+      }
+
+      if (deletedSuccessfully.length > 0) {
+        const deletedSet = new Set(deletedSuccessfully)
+        setLocalDocs((prev) => prev.filter((d) => !deletedSet.has(d.id)))
+        if (inspectedDoc && deletedSet.has(inspectedDoc.id)) {
+          setInspectedDoc(null)
+        }
+        if (lightboxDoc && deletedSet.has(lightboxDoc.id)) {
+          setLightboxDoc(null)
+        }
+        setSelectedIds((prev) => {
+          const next = new Set(prev)
+          deletedSuccessfully.forEach((id) => next.delete(id))
+          return next
+        })
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.removeItem('dishari_cached_docs')
+          } catch {}
+        }
+        onRefresh()
+      }
+
+      if (failedCount === 0) {
+        setPendingDeleteIds(null)
+        showToast(
+          deletedSuccessfully.length === 1
+            ? isBn
+              ? 'নথিটি সফলভাবে স্থায়ীভাবে মুছে ফেলা হয়েছে।'
+              : 'Document deleted successfully.'
+            : isBn
+              ? `${deletedSuccessfully.length} টি নথি সফলভাবে স্থায়ীভাবে মুছে ফেলা হয়েছে।`
+              : `${deletedSuccessfully.length} documents deleted successfully.`
+        )
+      } else {
+        setPendingDeleteIds(null)
+        setDeleteError(
+          isBn
+            ? 'নথিটি মুছে ফেলা সম্ভব হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+            : 'Unable to delete this document. Please try again.'
+        )
+      }
+    } catch {
+      setPendingDeleteIds(null)
+      setDeleteError(
+        isBn
+          ? 'নথিটি মুছে ফেলা সম্ভব হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+          : 'Unable to delete this document. Please try again.'
+      )
+    } finally {
+      setDeletingIds((prev) => {
+        const next = new Set(prev)
+        idsToDelete.forEach((id) => next.delete(id))
+        return next
+      })
+    }
   }
 
   const handleToggleSelect = (id: number) => {
@@ -531,21 +593,6 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
     } else {
       setSelectedIds(new Set(filteredDocs.map((d) => d.id)))
     }
-  }
-
-  const handleBulkDelete = async () => {
-    if (!confirm(isBn ? `নির্বাচিত ${selectedIds.size} টি নথি মুছে ফেলতে চান?` : `Delete selected ${selectedIds.size} documents?`)) {
-      return
-    }
-    const idsToDelete = Array.from(selectedIds)
-    setLocalDocs((prev) => prev.filter((d) => !selectedIds.has(d.id)))
-    setSelectedIds(new Set())
-    setInspectedDoc(null)
-    for (const id of idsToDelete) {
-      await deleteDocument(id)
-    }
-    showToast(isBn ? 'নির্বাচিত নথিসমূহ মুছে ফেলা হয়েছে' : 'Selected documents removed')
-    onRefresh()
   }
 
   const handleExportSelected = () => {
@@ -629,6 +676,80 @@ export default function DocumentLocker({ documents, onRefresh, lang, user, exter
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* ─── Delete Error Banner ──────────────────────────────────────────── */}
+      {deleteError && (
+        <div
+          role="alert"
+          className="p-3 border border-[#C8102E] bg-rose-50 text-[#C8102E] text-xs font-mono font-bold flex items-center justify-between shadow-sm rounded-none"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{deleteError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            className="text-neutral-500 hover:text-neutral-900 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* ─── Permanent Delete Confirmation Modal ─────────────────────────── */}
+      {pendingDeleteIds && pendingDeleteIds.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+        >
+          <div className="bg-white border border-neutral-300 border-t-4 border-t-[#C8102E] max-w-md w-full p-5 shadow-lg rounded-none space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 bg-rose-50 text-[#C8102E] flex items-center justify-center shrink-0 border border-rose-200">
+                <Trash2 className="w-4 h-4" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-neutral-900">
+                  {pendingDeleteIds.length === 1
+                    ? isBn
+                      ? 'আপনি কি নিশ্চিতভাবে এই নথিটি স্থায়ীভাবে মুছে ফেলতে চান?'
+                      : 'Are you sure you want to permanently delete this document?'
+                    : isBn
+                      ? `আপনি কি নিশ্চিতভাবে নির্বাচিত ${pendingDeleteIds.length} টি নথি স্থায়ীভাবে মুছে ফেলতে চান?`
+                      : `Are you sure you want to permanently delete these ${pendingDeleteIds.length} documents?`}
+                </h3>
+                <p className="text-xs text-neutral-500">
+                  {isBn
+                    ? 'মুছে ফেলার পর নথিটি আর পুনরুদ্ধার করা যাবে না।'
+                    : 'This action cannot be undone and permanently removes the file from your locker.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100">
+              <button
+                type="button"
+                disabled={pendingDeleteIds.some((id) => deletingIds.has(id))}
+                onClick={() => setPendingDeleteIds(null)}
+                className="px-3.5 py-2 text-xs font-bold border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 transition-colors rounded-none cursor-pointer disabled:opacity-50"
+              >
+                {isBn ? 'বাতিল করুন' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={pendingDeleteIds.some((id) => deletingIds.has(id))}
+                onClick={executeConfirmedDelete}
+                className="px-3.5 py-2 text-xs font-bold bg-[#C8102E] hover:bg-rose-800 text-white transition-colors rounded-none cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                {pendingDeleteIds.some((id) => deletingIds.has(id)) && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                <span>{isBn ? 'স্থায়ীভাবে মুছুন' : 'Delete Permanently'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ─── Structured Citizen Profile & OCR Fields ──────────────────────── */}
       <LockerProfileCard userId={user?.id || 1} lang={lang} refreshKey={profileRefreshKey} />

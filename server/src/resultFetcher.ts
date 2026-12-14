@@ -50,6 +50,7 @@ export interface HscResultData {
   fatherName: string
   motherName: string
   group: string
+  institutionName?: string
   gpa: number
   grade: string
   resultStatus: 'passed' | 'failed'
@@ -58,6 +59,8 @@ export interface HscResultData {
   examYear: string
   examType: string
 }
+
+export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -72,13 +75,14 @@ const MAX_LOCAL_SESSIONS = 200
 async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
-  timeoutMs: number = FETCH_TIMEOUT_MS
+  timeoutMs: number = FETCH_TIMEOUT_MS,
+  fetchImpl: FetchLike = fetch
 ): Promise<Response> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(new Error('Upstream portal request timed out')), timeoutMs)
   if (typeof timer.unref === 'function') timer.unref()
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    return await fetchImpl(url, { ...init, signal: controller.signal })
   } finally {
     clearTimeout(timer)
   }
@@ -133,17 +137,25 @@ const BOARD_NAME_TO_CODE: Record<string, string> = {
 // Exam name → form code mapping
 const EXAM_NAME_TO_CODE: Record<string, string> = {
   hsc: 'hsc',
+  'এইচএসসি': 'hsc',
   'উচ্চ মাধ্যমিক': 'hsc',
   'higher secondary': 'hsc',
   ssc: 'ssc',
-  মাধ্যমিক: 'ssc',
+  'এসএসসি': 'ssc',
+  'মাধ্যমিক': 'ssc',
   'secondary school': 'ssc',
   jsc: 'jsc',
   'জেএসসি': 'jsc',
+  jdc: 'jsc',
+  psc: 'psc',
+  pec: 'psc',
+  'পিএসসি': 'psc',
+  'প্রাথমিক': 'psc',
+  primary: 'psc',
   alim: 'alim',
-  আলিম: 'alim',
+  'আলিম': 'alim',
   dakhil: 'dakhil',
-  দাখিল: 'dakhil',
+  'দাখিল': 'dakhil',
 }
 
 // ─── Bounded Session Store (user-scoped, TTL-pruned) ──────────────────────────
@@ -173,7 +185,7 @@ function cleanupSession(sessionId: string): void {
 
 // ─── Helper: Normalize board name to code ────────────────────────────────────
 
-function normalizeBoardCode(raw: string): string | undefined {
+export function normalizeBoardCode(raw: string): string | undefined {
   if (!raw) return undefined
   const key = raw.trim().toLowerCase()
   // Direct match
@@ -191,19 +203,73 @@ function normalizeBoardCode(raw: string): string | undefined {
   return undefined
 }
 
-// ─── Helper: Normalize exam type to code ─────────────────────────────────────
-
-function normalizeExamCode(raw: string): string | undefined {
+export function normalizeExamCode(raw: string): string | undefined {
   if (!raw) return undefined
   const key = raw.trim().toLowerCase()
   if (EXAM_NAME_TO_CODE[key]) return EXAM_NAME_TO_CODE[key]
   for (const [name, code] of Object.entries(EXAM_NAME_TO_CODE)) {
-    if (key.includes(name.toLowerCase())) return code
-  }
-  for (const [name, code] of Object.entries(EXAM_NAME_TO_CODE)) {
-    if (raw.includes(name)) return code
+    if (key.includes(name.toLowerCase()) || raw.includes(name)) {
+      return code
+    }
   }
   return undefined
+}
+
+export function validateExamFields(fields: AdmitCardFields):
+  | {
+      valid: true
+      normalized: {
+        roll: string
+        registration: string
+        examYear: string
+        board: string
+        examType: string
+        group?: string
+      }
+    }
+  | { valid: false; error: string } {
+  const examType = normalizeExamCode(fields.examType || '')
+  if (!examType) {
+    return { valid: false, error: 'Valid examination type (SSC, HSC, JSC, PSC, Alim, or Dakhil) is required.' }
+  }
+
+  const roll = (fields.roll || '').replace(/\s+/g, '').trim()
+  if (!/^\d{4,12}$/.test(roll)) {
+    return { valid: false, error: 'Invalid Roll Number. Please provide 4 to 12 digits.' }
+  }
+
+  const registration = (fields.registration || '').replace(/\s+/g, '').trim()
+  if (examType !== 'psc') {
+    if (!/^\d{6,16}$/.test(registration)) {
+      return { valid: false, error: 'Invalid Registration Number. Please provide 6 to 16 digits.' }
+    }
+  } else if (registration && !/^\d{4,16}$/.test(registration)) {
+    return { valid: false, error: 'Invalid Registration Number format.' }
+  }
+
+  const examYear = (fields.examYear || '').trim()
+  const yearNum = Number.parseInt(examYear, 10)
+  const currentYear = new Date().getFullYear()
+  if (!/^\d{4}$/.test(examYear) || yearNum < 1996 || yearNum > currentYear + 1) {
+    return { valid: false, error: `Invalid Passing Year. Must be between 1996 and ${currentYear + 1}.` }
+  }
+
+  const board = normalizeBoardCode(fields.board || '')
+  if (!board) {
+    return { valid: false, error: 'Invalid Education Board. Please select a valid Bangladesh Education Board.' }
+  }
+
+  return {
+    valid: true,
+    normalized: {
+      roll,
+      registration,
+      examYear,
+      board,
+      examType,
+      group: fields.group?.trim() || undefined,
+    },
+  }
 }
 
 // ─── Helper: Extract year from text ──────────────────────────────────────────
@@ -285,9 +351,10 @@ export function parseAdmitCardFields(ocrResult: ParsedDocumentData): AdmitCardSc
     }
   }
 
-  // Exam year — try raw_text, dob surrounding context, or doc_title year
+  // Exam year — prefer explicit exam_year metadata, otherwise extract from raw_text
   const rawText = ocrResult.raw_text || ''
-  const yearFromRaw = extractYear(rawText)
+  const yearFromMeta = ocrResult.exam_year && /^\d{4}$/.test(ocrResult.exam_year.trim()) ? ocrResult.exam_year.trim() : undefined
+  const yearFromRaw = yearFromMeta || extractYear(rawText)
   if (yearFromRaw) {
     found.examYear = yearFromRaw
   } else {
@@ -336,13 +403,25 @@ export function parseAdmitCardFields(ocrResult: ParsedDocumentData): AdmitCardSc
  */
 export async function initResultSession(
   fields: AdmitCardFields,
-  userId: number
+  userId: number,
+  fetchImpl: FetchLike = fetch
 ): Promise<{
   sessionId: string
   captchaImage: string
   confirmedFields: AdmitCardFields
 }> {
   pruneExpiredSessions()
+  const normalizedBoard = fields.board ? normalizeBoardCode(fields.board) ?? fields.board.trim().toLowerCase() : undefined
+  const normalizedExam = fields.examType ? normalizeExamCode(fields.examType) ?? fields.examType.trim().toLowerCase() : undefined
+  const cleanFields: AdmitCardFields = {
+    ...fields,
+    roll: fields.roll?.trim(),
+    registration: fields.registration?.trim(),
+    examYear: fields.examYear?.trim(),
+    board: normalizedBoard,
+    examType: normalizedExam,
+  }
+
   const cookieJar: Record<string, string> = {}
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 
@@ -354,7 +433,7 @@ export async function initResultSession(
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
       redirect: 'follow',
-    })
+    }, FETCH_TIMEOUT_MS, fetchImpl)
     updateCookieJar(cookieJar, res1)
     const html1 = await res1.text()
 
@@ -371,7 +450,7 @@ export async function initResultSession(
         'User-Agent': ua,
         'Cookie': stringifyCookies(cookieJar),
       },
-    })
+    }, FETCH_TIMEOUT_MS, fetchImpl)
     updateCookieJar(cookieJar, homeRes)
 
     // 3. Fetch official CAPTCHA image for human user verification
@@ -381,7 +460,7 @@ export async function initResultSession(
         'Cookie': stringifyCookies(cookieJar),
         'Referer': BASE_URL + '/v2/home',
       },
-    })
+    }, FETCH_TIMEOUT_MS, fetchImpl)
     updateCookieJar(cookieJar, captchaRes)
 
     if (!captchaRes.ok) {
@@ -399,7 +478,7 @@ export async function initResultSession(
       sessionId,
       userId,
       cookie: stringifyCookies(cookieJar),
-      confirmedFields: { ...fields },
+      confirmedFields: cleanFields,
       captchaImage,
       createdAt: Date.now(),
     }
@@ -411,7 +490,7 @@ export async function initResultSession(
     return {
       sessionId,
       captchaImage,
-      confirmedFields: { ...fields },
+      confirmedFields: cleanFields,
     }
   } catch (err: any) {
     throw new Error(
@@ -430,7 +509,8 @@ export async function fetchResultWithCaptcha(
   sessionId: string,
   captchaAnswer: string,
   userId: number,
-  overrides?: Partial<AdmitCardFields>
+  overrides?: Partial<AdmitCardFields>,
+  fetchImpl: FetchLike = fetch
 ): Promise<HscResultData> {
   pruneExpiredSessions()
   const session = sessionStore.get(sessionId)
@@ -439,20 +519,17 @@ export async function fetchResultWithCaptcha(
   }
 
   const { cookie, confirmedFields } = session
-  const fields = { ...confirmedFields, ...(overrides || {}) }
-  const roll = (fields.roll || '').trim()
-  const registration = (fields.registration || '').trim()
-  const examYear = (fields.examYear || '').trim()
-  const board = (fields.board || '').trim().toLowerCase()
-  const examType = (fields.examType || '').trim().toLowerCase()
-
-  if (!roll || !registration || !examYear || !board || !examType) {
-    throw new Error('রোল, রেজিস্ট্রেশন, সাল ও শিক্ষাবোর্ডের তথ্য প্রয়োজন।')
+  const mergedFields: AdmitCardFields = { ...confirmedFields, ...(overrides || {}) }
+  const validation = validateExamFields(mergedFields)
+  if (validation.valid === false) {
+    throw new Error(validation.error)
   }
+
+  const { roll, registration, examYear, board, examType } = validation.normalized
 
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 
-  // Build v2 getres parameters
+  // Build v2 getres parameters with normalized board & exam codes
   const formParams = new URLSearchParams()
   formParams.append('board', board)
   formParams.append('exam', examType)
@@ -474,7 +551,7 @@ export async function fetchResultWithCaptcha(
         'X-Requested-With': 'XMLHttpRequest',
       },
       body: formParams.toString(),
-    })
+    }, FETCH_TIMEOUT_MS, fetchImpl)
   } catch (err: any) {
     throw new Error(`ফলাফল সার্ভার থেকে সাড়া পাওয়া যায়নি: ${err?.message || 'Timeout'}`)
   }
@@ -488,7 +565,7 @@ export async function fetchResultWithCaptcha(
   try {
     data = JSON.parse(rawText)
   } catch {
-    return parseResultHtml(rawText, fields)
+    return parseResultHtml(rawText, validation.normalized)
   }
 
   if (data.status === 1 || data.msg?.toLowerCase().includes('captcha')) {
@@ -510,7 +587,8 @@ export async function fetchResultWithCaptcha(
   const regResult = String(res.regno || res.reg || registration).trim()
   const fatherName = String(res.fname || res.father_name || res.father || '').trim()
   const motherName = String(res.mname || res.mother_name || res.mother || '').trim()
-  const group = String(res.stud_group || res.group || fields.group || '').trim()
+  const group = String(res.stud_group || res.group || validation.normalized.group || '').trim()
+  const institutionName = String(res.inst_name || res.institute || res.college || res.school || '').trim() || undefined
   const boardName = String(res.board_name || board).trim()
 
   // ── 2. Parse Subjects (res.display_details or res.sub_list) ────────────────
@@ -693,6 +771,7 @@ export async function fetchResultWithCaptcha(
     fatherName,
     motherName,
     group,
+    ...(institutionName ? { institutionName } : {}),
     gpa,
     grade,
     resultStatus,

@@ -16,6 +16,17 @@ export interface ChatAction {
   }
 }
 
+export type SupportedExam = 'SSC' | 'HSC' | 'PSC' | 'JSC'
+
+export interface LockerCandidateItem {
+  id: number
+  fileName: string
+  uploadedAt: string
+  roll?: string
+  examYear?: string
+  board?: string
+}
+
 export interface StoredMessage {
   id: string
   sender: 'ai' | 'user'
@@ -27,6 +38,9 @@ export interface StoredMessage {
   resultCard?: ResultCardPayload
   fieldForm?: FieldFormPayload
   captchaCard?: CaptchaCardPayload
+  examPicker?: { active: boolean }
+  lockerCandidates?: { examType: SupportedExam; candidates: LockerCandidateItem[] }
+  uploadPrompt?: { examType: SupportedExam }
 }
 
 export interface ResultCardPayload {
@@ -72,6 +86,7 @@ export interface HscResultData {
   fatherName: string
   motherName: string
   group: string
+  institutionName?: string
   gpa: number
   grade: string
   resultStatus: 'passed' | 'failed'

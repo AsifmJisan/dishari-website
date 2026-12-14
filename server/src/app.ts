@@ -23,12 +23,18 @@ import {
   unpackEncryptedFileData,
 } from './documents/storage.js'
 import { recordAuditEvent } from './audit/auditLog.js'
-import { runJavaScriptOCR } from './ocrEngine.js'
+import { invalidateOcrCacheByHash, runJavaScriptOCR } from './ocrEngine.js'
 import {
   parseAdmitCardFields,
   initResultSession,
   fetchResultWithCaptcha,
+  validateExamFields,
+  type FetchLike as ResultFetchLike,
 } from './resultFetcher.js'
+import {
+  lookupAdmitCardInLocker,
+  normalizeSupportedExam,
+} from './results/lockerLookup.js'
 import {
   docsConfigUpdateSchema,
   getDocsConfig,
@@ -100,8 +106,8 @@ const fillSessionEventSchema = z.object({
 })
 
 const hscInitSchema = z.object({
-  roll: z.string().trim().min(4).max(20).optional(),
-  registration: z.string().trim().min(6).max(24).optional(),
+  roll: z.string().trim().min(1).max(20).optional(),
+  registration: z.string().trim().max(24).optional(),
   examYear: z.string().trim().min(4).max(10).optional(),
   board: z.string().trim().min(2).max(40).optional(),
   examType: z.string().trim().min(2).max(20).optional(),
@@ -112,6 +118,41 @@ const hscFetchSchema = z.object({
   sessionId: z.string().trim().min(8).max(128),
   captchaAnswer: z.string().trim().min(1).max(32),
   overrides: hscInitSchema.optional(),
+  roll: z.string().trim().max(20).optional(),
+  registration: z.string().trim().max(24).optional(),
+  examYear: z.string().trim().max(10).optional(),
+  board: z.string().trim().max(40).optional(),
+  examType: z.string().trim().max(20).optional(),
+  group: z.string().trim().max(40).optional(),
+})
+
+const lockerLookupSchema = z.object({
+  examType: z.string().trim().min(2).max(30),
+  documentId: z.number().int().positive().optional(),
+})
+
+const saveResultSchema = z.object({
+  studentName: z.string().trim().min(1).max(150),
+  roll: z.string().trim().min(4).max(20),
+  registration: z.string().trim().max(24).optional().default(''),
+  fatherName: z.string().trim().max(150).optional().default(''),
+  motherName: z.string().trim().max(150).optional().default(''),
+  group: z.string().trim().max(80).optional().default(''),
+  institutionName: z.string().trim().max(200).optional(),
+  gpa: z.number().min(0).max(5),
+  grade: z.string().trim().min(1).max(10),
+  resultStatus: z.enum(['passed', 'failed']),
+  subjects: z.array(
+    z.object({
+      code: z.string().max(20),
+      name: z.string().max(120),
+      grade: z.string().max(10),
+      gpa: z.number().min(0).max(5),
+    })
+  ).optional().default([]),
+  board: z.string().trim().min(2).max(40),
+  examYear: z.string().trim().min(4).max(10),
+  examType: z.string().trim().min(2).max(20),
 })
 
 const OFFICIAL_DEADLINES = [
@@ -229,6 +270,8 @@ export interface CreateAppOptions {
   authOptions?: AuthRouterOptions
   ocrRateLimitMax?: number
   uploadRateLimitMax?: number
+  resultFetchImpl?: ResultFetchLike
+  ocrRunner?: typeof runJavaScriptOCR
 }
 
 export function createApp(db: DbQueryable, options: CreateAppOptions = {}): express.Express {
@@ -493,7 +536,7 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
     }
   })
 
-  // List ONLY the authenticated user's documents — NEVER returns file_data!
+  // List ONLY the authenticated user's documents — NEVER returns file_data, never cached!
   app.get('/api/documents', requireAuth, async (req, res) => {
     try {
       const userId = req.auth!.userId
@@ -504,6 +547,7 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
          ORDER BY uploaded_at DESC`,
         [userId]
       )
+      res.setHeader('Cache-Control', 'no-store, private')
       return res.json(result.rows)
     } catch {
       return res.status(500).json({ error: 'Failed to fetch documents' })
@@ -639,11 +683,17 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
       }
       const userId = req.auth!.userId
       const result = await db.query(
-        'DELETE FROM documents WHERE id = $1 AND user_id = $2 RETURNING id',
+        'DELETE FROM documents WHERE id = $1 AND user_id = $2 RETURNING id, sha256_hash',
         [docId, userId]
       )
       if (result.rows.length === 0) {
         return res.status(404).json({ error: 'Document not found' })
+      }
+
+      // Invalidate any in-memory OCR cache associated with the deleted document's content hash
+      const deletedRow = result.rows[0]
+      if (deletedRow?.sha256_hash) {
+        invalidateOcrCacheByHash(deletedRow.sha256_hash)
       }
 
       await recordAuditEvent(db, {
@@ -657,6 +707,7 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
         requestId: req.requestId,
       })
 
+      res.setHeader('Cache-Control', 'no-store, private')
       return res.json({ success: true, deletedId: docId })
     } catch {
       return res.status(500).json({ error: 'Failed to delete document' })
@@ -726,7 +777,108 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
     res.json(OFFICIAL_DEADLINES)
   })
 
-  // ─── HSC RESULT FETCHER (AUTHENTICATED + USER-SCOPED SESSIONS) ─────────────
+  // ─── EXAM RESULT CHECKER & LOCKER INTEGRATION (AUTHENTICATED) ──────────────
+
+  // Automatic Document Locker lookup for SSC / HSC / PSC / JSC Admit Cards
+  app.post('/api/result/locker-lookup', requireAuth, ocrLimiter.middleware, async (req, res) => {
+    try {
+      const parsed = lockerLookupSchema.safeParse(req.body)
+      if (!parsed.success) {
+        return res.status(400).json({ error: 'Valid examination type (SSC, HSC, PSC, or JSC) is required.' })
+      }
+
+      const normalizedExam = normalizeSupportedExam(parsed.data.examType)
+      if (!normalizedExam) {
+        return res.status(400).json({
+          error: 'Unsupported examination type. Choose SSC, HSC, PSC, or JSC.',
+        })
+      }
+
+      const lookup = await lookupAdmitCardInLocker(db, req.auth!.userId, normalizedExam, {
+        documentId: parsed.data.documentId,
+        ocrRunner: options.ocrRunner,
+      })
+
+      await recordAuditEvent(db, {
+        actorUserId: req.auth!.userId,
+        actorRole: req.auth!.role,
+        action: 'result.locker_lookup',
+        resourceType: 'document',
+        resourceId: lookup.status === 'found' ? lookup.document.id : null,
+        outcome: 'success',
+        ipAddress: req.ip,
+        requestId: req.requestId,
+        metadata: { examType: normalizedExam, status: lookup.status },
+      })
+
+      if (lookup.status === 'not_found') {
+        return res.json({
+          success: true,
+          status: 'not_found',
+          examType: lookup.examType,
+          messageEn: lookup.messageEn,
+          messageBn: lookup.messageBn,
+        })
+      }
+
+      if (lookup.status === 'multiple') {
+        return res.json({
+          success: true,
+          status: 'multiple',
+          examType: lookup.examType,
+          candidates: lookup.candidates,
+        })
+      }
+
+      if (!lookup.readyToFetch) {
+        return res.json({
+          success: true,
+          status: 'incomplete_fields',
+          examType: lookup.examType,
+          document: lookup.document,
+          foundFields: lookup.foundFields,
+          missingFields: lookup.missingFields,
+          usedCachedOcr: lookup.usedCachedOcr,
+        })
+      }
+
+      // All required fields are present — initialize official portal CAPTCHA session automatically
+      try {
+        const sessionData = await initResultSession(
+          lookup.foundFields,
+          req.auth!.userId,
+          options.resultFetchImpl
+        )
+        return res.json({
+          success: true,
+          status: 'ready',
+          examType: lookup.examType,
+          document: lookup.document,
+          foundFields: sessionData.confirmedFields,
+          missingFields: [],
+          usedCachedOcr: lookup.usedCachedOcr,
+          sessionId: sessionData.sessionId,
+          captchaImage: sessionData.captchaImage,
+        })
+      } catch (sessionErr: any) {
+        return res.json({
+          success: true,
+          status: 'provider_unavailable',
+          examType: lookup.examType,
+          document: lookup.document,
+          foundFields: lookup.foundFields,
+          missingFields: [],
+          usedCachedOcr: lookup.usedCachedOcr,
+          sessionError:
+            sessionErr instanceof Error
+              ? sessionErr.message
+              : 'Official examination result portal is currently unavailable.',
+        })
+      }
+    } catch {
+      return res.status(500).json({ error: 'Failed to search Document Locker for Admit Card' })
+    }
+  })
 
   app.post('/api/result/scan-admit-card', requireAuth, ocrLimiter.middleware, largeUploadJson, async (req, res) => {
     try {
@@ -740,7 +892,8 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
         return res.status(400).json({ error: validation.error })
       }
 
-      const jsOcr = await runJavaScriptOCR(validation.file.buffer, 'educational_transcript')
+      const ocrFn = options.ocrRunner ?? runJavaScriptOCR
+      const jsOcr = await ocrFn(validation.file.buffer, 'educational_transcript')
       if (!jsOcr.success) {
         return res.status(422).json({
           success: false,
@@ -748,8 +901,45 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
         })
       }
 
-      const fields = parseAdmitCardFields({ ...jsOcr.document, raw_text: jsOcr.rawText })
-      return res.json({ success: true, fields })
+      const scanResult = parseAdmitCardFields({ ...jsOcr.document, raw_text: jsOcr.rawText })
+      if (scanResult.missing.length > 0) {
+        return res.json({
+          success: true,
+          readyToFetch: false,
+          cached: Boolean(jsOcr.cached),
+          scanResult,
+          fields: scanResult,
+        })
+      }
+
+      try {
+        const sessionData = await initResultSession(
+          scanResult.found,
+          req.auth!.userId,
+          options.resultFetchImpl
+        )
+        return res.json({
+          success: true,
+          readyToFetch: true,
+          cached: Boolean(jsOcr.cached),
+          scanResult,
+          fields: scanResult,
+          sessionId: sessionData.sessionId,
+          captchaImage: sessionData.captchaImage,
+        })
+      } catch (sessionErr: any) {
+        return res.json({
+          success: true,
+          readyToFetch: false,
+          cached: Boolean(jsOcr.cached),
+          scanResult,
+          fields: scanResult,
+          sessionError:
+            sessionErr instanceof Error
+              ? sessionErr.message
+              : 'Official examination result portal is currently unavailable.',
+        })
+      }
     } catch {
       return res.status(500).json({ error: 'Failed to scan admit card' })
     }
@@ -761,7 +951,15 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
       if (!parsed.success) {
         return res.status(400).json({ error: 'Invalid exam details' })
       }
-      const sessionData = await initResultSession(parsed.data, req.auth!.userId)
+      const fieldValidation = validateExamFields(parsed.data)
+      if (fieldValidation.valid === false) {
+        return res.status(400).json({ error: fieldValidation.error })
+      }
+      const sessionData = await initResultSession(
+        fieldValidation.normalized,
+        req.auth!.userId,
+        options.resultFetchImpl
+      )
       return res.json({ success: true, ...sessionData })
     } catch (error: any) {
       return res.status(502).json({
@@ -776,17 +974,66 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
       if (!parsed.success) {
         return res.status(400).json({ error: 'sessionId and captchaAnswer are required' })
       }
+
+      // Support both nested `overrides` and top-level fields (roll, registration, board, examYear, examType)
+      const mergedOverrides = {
+        ...(parsed.data.overrides || {}),
+        ...(parsed.data.roll ? { roll: parsed.data.roll } : {}),
+        ...(parsed.data.registration ? { registration: parsed.data.registration } : {}),
+        ...(parsed.data.board ? { board: parsed.data.board } : {}),
+        ...(parsed.data.examYear ? { examYear: parsed.data.examYear } : {}),
+        ...(parsed.data.examType ? { examType: parsed.data.examType } : {}),
+        ...(parsed.data.group ? { group: parsed.data.group } : {}),
+      }
+
       const result = await fetchResultWithCaptcha(
         parsed.data.sessionId,
         parsed.data.captchaAnswer,
         req.auth!.userId,
-        parsed.data.overrides
+        Object.keys(mergedOverrides).length > 0 ? mergedOverrides : undefined,
+        options.resultFetchImpl
       )
       return res.json({ success: true, result })
     } catch (error: any) {
       return res.status(400).json({
         error: error instanceof Error ? error.message : 'Failed to fetch official result',
       })
+    }
+  })
+
+  // Save a retrieved official exam result summary to the authenticated user's Locker
+  app.post('/api/result/save', requireAuth, async (req, res) => {
+    try {
+      const parsed = saveResultSchema.safeParse(req.body)
+      if (!parsed.success) {
+        return res.status(400).json({ error: 'Invalid result payload' })
+      }
+      const userId = req.auth!.userId
+      const jsonBytes = Buffer.from(JSON.stringify(parsed.data), 'utf8')
+      const encrypted = packEncryptedFileData(encryptDocumentBytes(jsonBytes))
+      const sha256 = crypto.createHash('sha256').update(jsonBytes).digest('hex')
+      const safeName = `${parsed.data.examType.toUpperCase()}_Result_${parsed.data.roll}_${parsed.data.examYear}.json`
+
+      const saved = await db.query(
+        `INSERT INTO documents (
+           user_id, doc_type, file_name, storage_name, file_size, mime_type,
+           file_data, sha256_hash, status, verified, extracted_meta
+         )
+         VALUES ($1, 'exam_result', $2, $3, $4, 'application/json', $5, $6, 'user_confirmed', FALSE, $7)
+         RETURNING id, user_id, doc_type, file_name, file_size, mime_type, status, verified, extracted_meta, uploaded_at`,
+        [
+          userId,
+          safeName,
+          `${crypto.randomUUID()}.json`,
+          jsonBytes.length,
+          encrypted,
+          sha256,
+          JSON.stringify(parsed.data),
+        ]
+      )
+      return res.status(201).json({ success: true, document: saved.rows[0] })
+    } catch {
+      return res.status(500).json({ error: 'Failed to save exam result to locker' })
     }
   })
 

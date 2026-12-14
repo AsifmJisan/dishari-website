@@ -25,6 +25,15 @@ interface CaptchaCardProps {
   onExpandToFullPage?: () => void
 }
 
+function getCsrfHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (typeof document !== 'undefined') {
+    const match = document.cookie.match(/(?:^|;\s*)dishari_csrf=([^;]+)/)
+    if (match) headers['X-CSRF-Token'] = decodeURIComponent(match[1])
+  }
+  return headers
+}
+
 export function CaptchaCard({
   captchaImage,
   sessionId,
@@ -67,25 +76,25 @@ export function CaptchaCard({
     try {
       const res = await fetch(`${API_BASE}/result/hsc/fetch`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: getCsrfHeaders(),
         body: JSON.stringify({
           sessionId: currentSessionId,
           captchaAnswer: answer.trim(),
           roll: editableRoll.trim(),
           registration: editableReg.trim(),
-          board: confirmedFields.board || 'dhaka',
-          examYear: confirmedFields.examYear || '2017',
-          examType: confirmedFields.examType || 'hsc',
+          board: confirmedFields.board || '',
+          examYear: confirmedFields.examYear || '',
+          examType: confirmedFields.examType || '',
         }),
       })
 
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
 
       if (!res.ok || !data.success || data.error) {
-        // Wrong captcha or error from government server
-        await refreshCaptcha()
         setErrorMsg(data.error || (isBn ? 'ভুল ক্যাপচা কোড। আবার চেষ্টা করুন।' : 'Incorrect captcha. Please try again.'))
         setAnswer('')
+        await refreshCaptcha()
         inputRef.current?.focus()
       } else if (data.result) {
         onResolved(data.result)
@@ -94,7 +103,6 @@ export function CaptchaCard({
       }
     } catch (err: any) {
       setErrorMsg(err.message || (isBn ? 'সার্ভারে সংযোগ ব্যর্থ হয়েছে। পুনরায় চেষ্টা করুন।' : 'Connection error. Please retry.'))
-      await refreshCaptcha()
     } finally {
       setLoading(false)
     }
@@ -105,15 +113,16 @@ export function CaptchaCard({
     try {
       const res = await fetch(`${API_BASE}/result/hsc/init`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: getCsrfHeaders(),
         body: JSON.stringify({
           ...confirmedFields,
           roll: editableRoll.trim(),
           registration: editableReg.trim(),
         }),
       })
-      const data = await res.json()
-      if (data.sessionId && data.captchaImage) {
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.sessionId && data.captchaImage) {
         setCurrentSessionId(data.sessionId)
         setCurrentImage(data.captchaImage)
         setAnswer('')

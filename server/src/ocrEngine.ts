@@ -1,7 +1,125 @@
 import fs from 'fs'
 import path from 'path'
+import crypto from 'crypto'
 import sharp from 'sharp'
 import Tesseract from 'tesseract.js'
+
+const OCR_CACHE_MAX_ENTRIES = 200
+const OCR_CACHE_TTL_MS = 30 * 60 * 1000 // 30 minutes
+const OCR_TIMEOUT_MS = 20_000 // 20s hard ceiling per OCR job
+
+interface CachedOcrEntry {
+  result: { success: boolean; document: ParsedDocumentData; rawText: string; error?: string }
+  createdAt: number
+}
+
+const ocrCache = new Map<string, CachedOcrEntry>()
+const inFlightOcr = new Map<
+  string,
+  Promise<{ success: boolean; document: ParsedDocumentData; rawText: string; cached?: boolean; error?: string }>
+>()
+
+// Reusable persistent worker pool (avoids reloading traineddata WASM on every scan)
+const sharedWorkers = new Map<string, Promise<Tesseract.Worker | null>>()
+const workerQueues = new Map<string, Promise<unknown>>()
+
+export function clearOcrCache(): void {
+  ocrCache.clear()
+}
+
+export function invalidateOcrCacheByHash(sha256Hash: string | null | undefined): number {
+  if (!sha256Hash) return 0
+  const prefix = `${sha256Hash}:`
+  let removed = 0
+  for (const key of ocrCache.keys()) {
+    if (key.startsWith(prefix)) {
+      ocrCache.delete(key)
+      removed += 1
+    }
+  }
+  return removed
+}
+
+export function getOcrCacheSize(): number {
+  return ocrCache.size
+}
+
+export async function terminateSharedOcrWorkers(): Promise<void> {
+  const entries = Array.from(sharedWorkers.entries())
+  sharedWorkers.clear()
+  for (const [, promise] of entries) {
+    try {
+      const worker = await promise
+      if (worker) await worker.terminate().catch(() => {})
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function getCachedOcr(key: string): CachedOcrEntry['result'] | null {
+  const entry = ocrCache.get(key)
+  if (!entry) return null
+  if (Date.now() - entry.createdAt > OCR_CACHE_TTL_MS) {
+    ocrCache.delete(key)
+    return null
+  }
+  return entry.result
+}
+
+function setCachedOcr(key: string, result: CachedOcrEntry['result']): void {
+  if (ocrCache.size >= OCR_CACHE_MAX_ENTRIES) {
+    const oldest = ocrCache.keys().next().value
+    if (oldest !== undefined) ocrCache.delete(oldest)
+  }
+  ocrCache.set(key, { result, createdAt: Date.now() })
+}
+
+async function recognizeWithSharedWorker(
+  languages: string[],
+  localDir: string | undefined,
+  imageBuffer: Buffer
+): Promise<{ text: string; confidence: number } | null> {
+  const poolKey = languages.join('+')
+
+  const runJob = async (): Promise<{ text: string; confidence: number } | null> => {
+    let workerPromise = sharedWorkers.get(poolKey)
+    if (!workerPromise) {
+      workerPromise = createSafeWorker(languages, localDir)
+      sharedWorkers.set(poolKey, workerPromise)
+    }
+
+    const worker = await workerPromise
+    if (!worker) {
+      sharedWorkers.delete(poolKey)
+      return null
+    }
+
+    try {
+      const recognition = worker.recognize(imageBuffer)
+      const timeout = new Promise<never>((_, reject) => {
+        const t = setTimeout(() => reject(new Error('OCR recognition timed out')), OCR_TIMEOUT_MS)
+        if (typeof t.unref === 'function') t.unref()
+      })
+      const res = await Promise.race([recognition, timeout])
+      return { text: res.data.text || '', confidence: res.data.confidence || 0 }
+    } catch (err) {
+      // Reset broken/timed-out worker so next request starts clean
+      sharedWorkers.delete(poolKey)
+      await worker.terminate().catch(() => {})
+      throw err
+    }
+  }
+
+  // Serialize calls per worker so concurrent requests don't race on a single Tesseract worker
+  const prev = workerQueues.get(poolKey) ?? Promise.resolve()
+  const next = prev.then(runJob, runJob)
+  workerQueues.set(
+    poolKey,
+    next.catch(() => {})
+  )
+  return next
+}
 
 function findLocalTessDataDir(): string | undefined {
   const candidates = [
@@ -64,6 +182,7 @@ export interface ParsedDocumentData {
   reg_no?: string
   board?: string
   exam_name?: string
+  exam_year?: string
   institution?: string
   dob?: string
   blood_group?: string
@@ -490,6 +609,42 @@ export function parseDocumentText(rawText: string, preferredDocType?: string): P
 export async function runJavaScriptOCR(
   imageBuffer: Buffer,
   docType?: string
+): Promise<{ success: boolean; document: ParsedDocumentData; rawText: string; cached?: boolean; error?: string }> {
+  const contentHash = crypto.createHash('sha256').update(imageBuffer).digest('hex')
+  const cacheKey = `${contentHash}:${docType || 'default'}`
+
+  const cached = getCachedOcr(cacheKey)
+  if (cached) {
+    return {
+      ...cached,
+      document: { ...cached.document },
+      cached: true,
+    }
+  }
+
+  const existingInFlight = inFlightOcr.get(cacheKey)
+  if (existingInFlight) {
+    return existingInFlight
+  }
+
+  const job = executeJavaScriptOCR(imageBuffer, docType).then((res) => {
+    if (res.success) {
+      setCachedOcr(cacheKey, res)
+    }
+    return { ...res, cached: false }
+  })
+
+  inFlightOcr.set(cacheKey, job)
+  try {
+    return await job
+  } finally {
+    inFlightOcr.delete(cacheKey)
+  }
+}
+
+async function executeJavaScriptOCR(
+  imageBuffer: Buffer,
+  docType?: string
 ): Promise<{ success: boolean; document: ParsedDocumentData; rawText: string; error?: string }> {
   try {
     const tessDir = findLocalTessDataDir()
@@ -514,32 +669,24 @@ export async function runJavaScriptOCR(
     }
     const isColored = metadata.channels !== undefined && metadata.channels >= 3
 
-    // Strategy 1: Green channel extraction for colored watermarked documents
+    // Strategy 1: Green channel extraction for colored watermarked documents (capped at 1800px for speed + accuracy)
     if (docType === 'educational_transcript' || isColored) {
-      let worker: any = null
       try {
         const width = metadata.width
-        const targetWidth = Math.min(2400, Math.round(width * Math.max(1.2, Math.min(2.5, 2400 / width))))
+        const targetWidth = Math.min(1800, Math.max(width, Math.round(width * Math.min(2.0, 1800 / width))))
         const greenBuffer = await sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS })
           .extractChannel('green')
-          .resize(targetWidth)
+          .resize(targetWidth, undefined, { withoutEnlargement: width >= 1800 })
           .linear(1.5, -30)
           .toBuffer()
 
-        worker = await createSafeWorker(['eng', 'ben'], tessDir)
-        if (worker) {
-          const greenRes = await worker.recognize(greenBuffer)
-          if (greenRes.data.text && greenRes.data.text.trim().length > 30) {
-            recognizedText = greenRes.data.text
-            confidence = greenRes.data.confidence
-          }
+        const greenRes = await recognizeWithSharedWorker(['eng', 'ben'], tessDir, greenBuffer)
+        if (greenRes && greenRes.text.trim().length > 30) {
+          recognizedText = greenRes.text
+          confidence = greenRes.confidence
         }
       } catch (greenErr) {
         console.warn('Green channel OCR attempt skipped:', greenErr instanceof Error ? greenErr.message : 'unknown')
-      } finally {
-        if (worker) {
-          await worker.terminate().catch(() => {})
-        }
       }
     }
 
@@ -550,8 +697,10 @@ export async function runJavaScriptOCR(
         const width = metadata.width
         const height = metadata.height
         let sharpPipeline = sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS })
-        if (width > 0 && width < 1200) {
-          const scale = Math.max(1.5, Math.min(2.5, 1400 / width))
+        if (width > 1800) {
+          sharpPipeline = sharpPipeline.resize(1800, undefined, { withoutEnlargement: true })
+        } else if (width > 0 && width < 1100) {
+          const scale = Math.max(1.4, Math.min(2.0, 1400 / width))
           sharpPipeline = sharpPipeline.resize(Math.round(width * scale), Math.round(height * scale), {
             kernel: 'lanczos3',
           })
@@ -562,22 +711,14 @@ export async function runJavaScriptOCR(
         processedBuffer = imageBuffer
       }
 
-      let worker: any = null
       try {
-        worker = await createSafeWorker(['eng', 'ben'], tessDir)
-        if (worker) {
-          const stdRes = await worker.recognize(processedBuffer)
-          if ((stdRes.data.text || '').length > recognizedText.length) {
-            recognizedText = stdRes.data.text
-            confidence = stdRes.data.confidence
-          }
+        const stdRes = await recognizeWithSharedWorker(['eng', 'ben'], tessDir, processedBuffer)
+        if (stdRes && stdRes.text.length > recognizedText.length) {
+          recognizedText = stdRes.text
+          confidence = stdRes.confidence
         }
       } catch (stdErr) {
         console.warn('Standard OCR attempt failed:', stdErr instanceof Error ? stdErr.message : 'unknown')
-      } finally {
-        if (worker) {
-          await worker.terminate().catch(() => {})
-        }
       }
     }
 
@@ -591,7 +732,6 @@ export async function runJavaScriptOCR(
       (!parsed.roll || !parsed.reg_no) &&
       metadata.width && metadata.height
     ) {
-      let cropWorker: any = null
       try {
         const left = Math.round(metadata.width * 0.65)
         const top = Math.round(metadata.height * 0.30)
@@ -605,10 +745,9 @@ export async function runJavaScriptOCR(
             .normalize()
             .toBuffer()
 
-          cropWorker = await createSafeWorker(['eng'], tessDir)
-          if (cropWorker) {
-            const cropRes = await cropWorker.recognize(cropped)
-            const cropText = cropRes.data.text || ''
+          const cropRes = await recognizeWithSharedWorker(['eng'], tessDir, cropped)
+          if (cropRes) {
+            const cropText = cropRes.text
             if (!parsed.roll) {
               const rollMatch = cropText.match(/(?:Roll|রোল)\s*(?:No\.?|Number)?[:\s.\-c=\|]+([0-9]{5,8})/i) || cropText.match(/\b\d{6}\b/)
               if (rollMatch) {
@@ -625,10 +764,6 @@ export async function runJavaScriptOCR(
         }
       } catch (cropErr) {
         console.warn('Targeted Roll/Reg box crop skipped:', cropErr instanceof Error ? cropErr.message : 'unknown')
-      } finally {
-        if (cropWorker) {
-          await cropWorker.terminate().catch(() => {})
-        }
       }
     }
 

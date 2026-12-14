@@ -33,7 +33,37 @@ import {
   type FieldFormPayload,
   type CaptchaCardPayload,
   type ResultCardPayload,
+  type SupportedExam,
 } from '@/lib/chat-session'
+
+function getCsrfHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (typeof document !== 'undefined') {
+    const match = document.cookie.match(/(?:^|;\s*)dishari_csrf=([^;]+)/)
+    if (match) headers['X-CSRF-Token'] = decodeURIComponent(match[1])
+  }
+  return headers
+}
+
+const SUPPORTED_EXAMS: SupportedExam[] = ['SSC', 'HSC', 'PSC', 'JSC']
+
+function detectExamFromText(text: string): SupportedExam | null {
+  const lower = text.toLowerCase()
+  if (/\bhsc\b|এইচএসসি|উচ্চ\s*মাধ্যমিক/i.test(lower)) return 'HSC'
+  if (/\bssc\b|এসএসসি|মাধ্যমিক/i.test(lower)) return 'SSC'
+  if (/\bpsc\b|\bpec\b|পিএসসি|প্রাথমিক/i.test(lower)) return 'PSC'
+  if (/\bjsc\b|জেএসসি/i.test(lower)) return 'JSC'
+  return null
+}
+
+function isGeneralExamResultIntent(text: string): boolean {
+  const lower = text.toLowerCase()
+  return (
+    /(?:check|see|get|show|find|view).*(?:exam|examination|board)?.*result/i.test(lower) ||
+    /(?:examination|exam|board)\s+result/i.test(lower) ||
+    /পরীক্ষার\s*ফলাফল|ফলাফল\s*(?:দেখ|চেক|জান)|রেজাল্ট\s*(?:দেখ|চেক|জান)|বোর্ড\s*রেজাল্ট/i.test(text)
+  )
+}
 import { FieldCollectionForm } from '@/components/chat/FieldCollectionForm'
 import { CaptchaCard } from '@/components/chat/CaptchaCard'
 import { ResultCard } from '@/components/chat/ResultCard'
@@ -128,6 +158,211 @@ export default function JonobondhuPage() {
 
   const now = () => new Date().toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' })
 
+  const handleOpenManualResultForm = useCallback(
+    (examType?: SupportedExam) => {
+      const foundFields: AdmitCardFields = examType ? { examType: examType.toLowerCase() } : {}
+      const missingFields = examType
+        ? examType === 'PSC'
+          ? ['roll', 'board', 'examYear']
+          : ['roll', 'registration', 'board', 'examYear']
+        : ['examType', 'roll', 'registration', 'board', 'examYear']
+
+      setMessages((prev) => {
+        const cleaned = prev.map((m) => (m.examPicker ? { ...m, examPicker: { active: false } } : m))
+        const formMsg: Message = {
+          id: `ai-manual-form-${Date.now()}`,
+          sender: 'ai',
+          text: isBn
+            ? 'অনুগ্রহ করে আপনার পরীক্ষার তথ্য (রোল, রেজিস্ট্রেশন, বোর্ড ও সাল) দিন:'
+            : 'Please enter your examination details (Roll, Registration, Board, and Passing Year):',
+          time: now(),
+          fieldForm: { foundFields, missingFields },
+        }
+        const updated = [...cleaned, formMsg]
+        syncSession(updated)
+        return updated
+      })
+    },
+    [isBn, syncSession] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  const handleExamLockerLookup = useCallback(
+    async (examType: SupportedExam, documentId?: number) => {
+      const statusMsgId = `ai-locker-${Date.now()}`
+      setMessages((prev) => {
+        const cleaned = prev.map((m) =>
+          m.examPicker
+            ? { ...m, examPicker: { active: false } }
+            : m.lockerCandidates
+              ? { ...m, lockerCandidates: undefined }
+              : m
+        )
+        const progressMsg: Message = {
+          id: statusMsgId,
+          sender: 'ai',
+          text: isBn
+            ? `🔍 আপনার ডকুমেন্ট লকারে ${examType} অ্যাডমিট কার্ড খোঁজা হচ্ছে...`
+            : `🔍 Checking your Document Locker for your ${examType} Admit Card...`,
+          time: now(),
+        }
+        const updated = [...cleaned, progressMsg]
+        syncSession(updated)
+        return updated
+      })
+
+      try {
+        const res = await fetch(`${API_BASE}/result/locker-lookup`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: getCsrfHeaders(),
+          body: JSON.stringify({ examType, ...(documentId ? { documentId } : {}) }),
+        })
+
+        if (res.status === 401) {
+          setMessages((prev) => {
+            const updated = prev.map((m) =>
+              m.id === statusMsgId
+                ? {
+                    ...m,
+                    text: isBn
+                      ? `ডকুমেন্ট লকার যাচাই করতে অনুগ্রহ করে লগইন করুন, অথবা সরাসরি আপনার ${examType} তথ্য লিখুন।`
+                      : `Please sign in to check your Document Locker, or enter your ${examType} Roll and Registration manually.`,
+                    uploadPrompt: { examType },
+                  }
+                : m
+            )
+            syncSession(updated)
+            return updated
+          })
+          return
+        }
+
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`)
+        }
+
+        if (data.status === 'not_found') {
+          setMessages((prev) => {
+            const updated = prev.map((m) =>
+              m.id === statusMsgId
+                ? {
+                    ...m,
+                    text: isBn ? data.messageBn : data.messageEn,
+                    uploadPrompt: { examType },
+                  }
+                : m
+            )
+            syncSession(updated)
+            return updated
+          })
+          return
+        }
+
+        if (data.status === 'multiple' && Array.isArray(data.candidates)) {
+          setMessages((prev) => {
+            const updated = prev.map((m) =>
+              m.id === statusMsgId
+                ? {
+                    ...m,
+                    text: isBn
+                      ? `আপনার লকারে একাধিক ${examType} অ্যাডমিট কার্ড পাওয়া গেছে। সঠিকটি নির্বাচন করুন:`
+                      : `Multiple ${examType} Admit Cards were found in your Locker. Please select the correct one:`,
+                    lockerCandidates: { examType, candidates: data.candidates },
+                  }
+                : m
+            )
+            syncSession(updated)
+            return updated
+          })
+          return
+        }
+
+        if (data.status === 'incomplete_fields') {
+          setMessages((prev) => {
+            const updated = prev.map((m) =>
+              m.id === statusMsgId
+                ? {
+                    ...m,
+                    text: isBn
+                      ? `✅ ${examType} অ্যাডমিট কার্ড পাওয়া গেছে (${data.document?.fileName})। নিচের বাকি তথ্যগুলো দিন:`
+                      : `✅ ${examType} Admit Card found (${data.document?.fileName}). Please provide only the missing details:`,
+                    fieldForm: {
+                      foundFields: data.foundFields || { examType: examType.toLowerCase() },
+                      missingFields: data.missingFields || [],
+                    },
+                  }
+                : m
+            )
+            syncSession(updated)
+            return updated
+          })
+          return
+        }
+
+        if (data.status === 'ready' && data.sessionId && data.captchaImage) {
+          setMessages((prev) => {
+            const updated = prev.map((m) =>
+              m.id === statusMsgId
+                ? {
+                    ...m,
+                    text: isBn
+                      ? `✅ ${examType} অ্যাডমিট কার্ড পাওয়া গেছে (${data.document?.fileName})। তথ্য সংগ্রহ সম্পন্ন — এখন অফিসিয়াল ক্যাপচা পূরণ করে ফলাফল দেখুন:`
+                      : `✅ ${examType} Admit Card found (${data.document?.fileName}). Examination details extracted — complete the official CAPTCHA to view your result:`,
+                    captchaCard: {
+                      captchaImage: data.captchaImage,
+                      sessionId: data.sessionId,
+                      confirmedFields: data.foundFields || {},
+                    },
+                  }
+                : m
+            )
+            syncSession(updated)
+            return updated
+          })
+          return
+        }
+
+        if (data.status === 'provider_unavailable') {
+          setMessages((prev) => {
+            const updated = prev.map((m) =>
+              m.id === statusMsgId
+                ? {
+                    ...m,
+                    text: isBn
+                      ? `✅ ${examType} অ্যাডমিট কার্ড পাওয়া গেছে, তবে অফিসিয়াল ফলাফল সার্ভার থেকে সাড়া পাওয়া যায়নি: ${data.sessionError || ''}`
+                      : `✅ ${examType} Admit Card found, but the official result portal is currently unavailable: ${data.sessionError || ''}`,
+                  }
+                : m
+            )
+            syncSession(updated)
+            return updated
+          })
+          return
+        }
+
+        throw new Error(isBn ? 'অপ্রত্যাশিত সার্ভার উত্তর।' : 'Unexpected server response.')
+      } catch (err: any) {
+        setMessages((prev) => {
+          const updated = prev.map((m) =>
+            m.id === statusMsgId
+              ? {
+                  ...m,
+                  text: isBn
+                    ? `⚠️ লকার যাচাই ব্যর্থ হয়েছে: ${err?.message || 'সংযোগ ত্রুটি'}`
+                    : `⚠️ Document Locker check failed: ${err?.message || 'Connection error'}`,
+                  uploadPrompt: { examType },
+                }
+              : m
+          )
+          syncSession(updated)
+          return updated
+        })
+      }
+    },
+    [isBn, syncSession] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
   // ─── SEND TEXT MESSAGE ───
   const handleSendMessage = useCallback(async (textOverride?: string) => {
     const text = (textOverride || input).trim()
@@ -204,6 +439,29 @@ export default function JonobondhuPage() {
             },
           ])
         })
+      return
+    }
+
+    const requestedExam = detectExamFromText(text)
+    const awaitingExamChoice = messages.some((m) => m.examPicker?.active)
+
+    if (requestedExam && (awaitingExamChoice || isGeneralExamResultIntent(text) || text.trim().length <= 12)) {
+      await handleExamLockerLookup(requestedExam)
+      return
+    }
+
+    if (isGeneralExamResultIntent(text)) {
+      addMessages([
+        {
+          id: `ai-exam-picker-${Date.now()}`,
+          sender: 'ai',
+          text: isBn
+            ? 'আপনি কোন পরীক্ষার ফলাফল দেখতে চান? নিচে থেকে নির্বাচন করুন অথবা পরীক্ষার নাম লিখুন:'
+            : 'Which examination result do you want to check? Select an examination below or type its name:',
+          time: now(),
+          examPicker: { active: true },
+        },
+      ])
       return
     }
 
@@ -296,12 +554,22 @@ export default function JonobondhuPage() {
         const slug = action.args?.serviceSlug || 'birth-registration'
         router.push(`/services/${slug}?autofill=1`)
       } else if (action.type === 'start_result_lookup') {
-        fileInputRef.current?.click()
+        addMessages([
+          {
+            id: `ai-exam-picker-${Date.now()}`,
+            sender: 'ai',
+            text: isBn
+              ? 'আপনি কোন পরীক্ষার ফলাফল দেখতে চান? নিচে থেকে নির্বাচন করুন:'
+              : 'Which examination result do you want to check?',
+            time: now(),
+            examPicker: { active: true },
+          },
+        ])
       } else if (action.type === 'open_locker') {
         router.push('/dashboard?tab=locker')
       }
     },
-    [router]
+    [addMessages, isBn, router] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // ─── IMAGE UPLOAD FLOW ───
@@ -325,7 +593,8 @@ export default function JonobondhuPage() {
     try {
       const res = await fetch(`${API_BASE}/result/scan-admit-card`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: getCsrfHeaders(),
         body: JSON.stringify({ imageBase64: base64 }),
       })
 
@@ -436,19 +705,35 @@ export default function JonobondhuPage() {
     try {
       const res = await fetch(`${API_BASE}/result/hsc/init`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: getCsrfHeaders(),
         body: JSON.stringify(fields),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setMessages((prev) => {
+          const updated = [
+            ...prev,
+            {
+              id: `ai-form-err-${Date.now()}`,
+              sender: 'ai' as const,
+              text: data.error || (isBn ? '⚠️ তথ্য যাচাই ব্যর্থ হয়েছে। সঠিক রোল, রেজিস্ট্রেশন ও বোর্ড দিন।' : '⚠️ Validation failed. Please check your Roll, Registration, Board, and Year.'),
+              time: now(),
+            },
+          ]
+          syncSession(updated)
+          return updated
+        })
+        return
+      }
       if (data.sessionId && data.captchaImage) {
         const captchaMsg: Message = {
           id: `ai-captcha-${Date.now()}`,
           sender: 'ai',
           text: isBn ? 'ধন্যবাদ! এখন ক্যাপচা পূরণ করুন:' : 'Thank you! Now complete the captcha:',
           time: now(),
-          captchaCard: { captchaImage: data.captchaImage, sessionId: data.sessionId, confirmedFields: fields },
+          captchaCard: { captchaImage: data.captchaImage, sessionId: data.sessionId, confirmedFields: data.confirmedFields || fields },
         }
-        // Replace fieldForm msg with done status, add captcha
         setMessages(prev => {
           const updated = prev.map(m => m.id === formMsgId ? { ...m, fieldForm: undefined, text: isBn ? '✅ তথ্য জমা দেওয়া হয়েছে।' : '✅ Fields submitted.' } : m)
           const withCaptcha = [...updated, captchaMsg]
@@ -457,7 +742,21 @@ export default function JonobondhuPage() {
         })
       }
     } catch {
-      // silent
+      setMessages((prev) => {
+        const updated = [
+          ...prev,
+          {
+            id: `ai-form-neterr-${Date.now()}`,
+            sender: 'ai' as const,
+            text: isBn
+              ? '⚠️ অফিসিয়াল ফলাফল সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। পুনরায় চেষ্টা করুন।'
+              : '⚠️ Unable to connect to the official result server. Please retry.',
+            time: now(),
+          },
+        ]
+        syncSession(updated)
+        return updated
+      })
     }
   }, [isBn, syncSession]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -694,6 +993,72 @@ export default function JonobondhuPage() {
                             })
                           }}
                         />
+                      </div>
+                    )}
+
+                    {/* Exam Picker Card */}
+                    {msg.examPicker?.active && (
+                      <div className="mt-2.5 not-prose flex flex-wrap gap-2">
+                        {SUPPORTED_EXAMS.map((exam) => (
+                          <button
+                            key={exam}
+                            type="button"
+                            onClick={() => handleExamLockerLookup(exam)}
+                            className="px-3.5 py-1.5 text-xs font-bold bg-[#006A4E] hover:bg-[#004D38] text-white transition-colors rounded-none cursor-pointer"
+                          >
+                            {exam}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenManualResultForm()}
+                          className="px-3 py-1.5 text-xs font-semibold border border-neutral-300 bg-white text-neutral-700 hover:border-[#006A4E] hover:text-[#006A4E] transition-colors rounded-none cursor-pointer"
+                        >
+                          {isBn ? 'ম্যানুয়ালি রোল ও রেজি দিন' : 'Enter Roll & Reg Manually'}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Multiple Locker Candidates Picker */}
+                    {msg.lockerCandidates && (
+                      <div className="mt-2.5 not-prose space-y-1.5">
+                        {msg.lockerCandidates.candidates.map((cand) => (
+                          <button
+                            key={cand.id}
+                            type="button"
+                            onClick={() => handleExamLockerLookup(msg.lockerCandidates!.examType, cand.id)}
+                            className="w-full text-left px-3 py-2 border border-neutral-200 bg-neutral-50 hover:border-[#006A4E] hover:bg-emerald-50/50 transition-colors rounded-none cursor-pointer text-xs"
+                          >
+                            <div className="font-bold text-neutral-900">{cand.fileName}</div>
+                            <div className="text-[11px] text-neutral-500 font-mono">
+                              {cand.roll ? `Roll: ${cand.roll}` : ''}
+                              {cand.examYear ? ` • Year: ${cand.examYear}` : ''}
+                              {cand.board ? ` • Board: ${cand.board}` : ''}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Upload or Manual Entry Prompt when Admit Card is Not Found */}
+                    {msg.uploadPrompt && (
+                      <div className="mt-2.5 not-prose flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="px-3.5 py-1.5 text-xs font-bold bg-[#006A4E] hover:bg-[#004D38] text-white transition-colors rounded-none cursor-pointer"
+                        >
+                          {isBn
+                            ? `📎 ${msg.uploadPrompt.examType} অ্যাডমিট কার্ড আপলোড করুন`
+                            : `📎 Upload ${msg.uploadPrompt.examType} Admit Card`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenManualResultForm(msg.uploadPrompt!.examType)}
+                          className="px-3 py-1.5 text-xs font-semibold border border-neutral-300 bg-white text-neutral-700 hover:border-[#006A4E] hover:text-[#006A4E] transition-colors rounded-none cursor-pointer"
+                        >
+                          {isBn ? 'ম্যানুয়ালি তথ্য দিন' : 'Enter Manually'}
+                        </button>
                       </div>
                     )}
 

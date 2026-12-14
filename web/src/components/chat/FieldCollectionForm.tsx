@@ -13,9 +13,10 @@ interface FieldCollectionFormProps {
 
 const BOARD_OPTIONS = [
   { value: 'dhaka',      labelBn: 'ঢাকা',       labelEn: 'Dhaka' },
-  { value: 'chittagong', labelBn: 'চট্টগ্রাম',   labelEn: 'Chittagong' },
+  { value: 'chittagong', labelBn: 'চট্টগ্রাম',   labelEn: 'Chattogram' },
   { value: 'rajshahi',   labelBn: 'রাজশাহী',    labelEn: 'Rajshahi' },
-  { value: 'comilla',    labelBn: 'কুমিল্লা',    labelEn: 'Comilla' },
+  { value: 'comilla',    labelBn: 'কুমিল্লা',    labelEn: 'Cumilla' },
+  { value: 'jessore',    labelBn: 'যশোর',       labelEn: 'Jashore' },
   { value: 'barishal',   labelBn: 'বরিশাল',     labelEn: 'Barishal' },
   { value: 'sylhet',     labelBn: 'সিলেট',      labelEn: 'Sylhet' },
   { value: 'dinajpur',   labelBn: 'দিনাজপুর',   labelEn: 'Dinajpur' },
@@ -24,14 +25,15 @@ const BOARD_OPTIONS = [
   { value: 'technical',  labelBn: 'কারিগরি',    labelEn: 'Technical' },
 ]
 
-const EXAM_YEAR_OPTIONS = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012, 2011, 2010]
+const EXAM_YEAR_OPTIONS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012, 2011, 2010]
 
 const EXAM_TYPE_OPTIONS = [
-  { value: 'hsc',   labelBn: 'এইচএসসি (HSC)',   labelEn: 'HSC' },
   { value: 'ssc',   labelBn: 'এসএসসি (SSC)',    labelEn: 'SSC' },
+  { value: 'hsc',   labelBn: 'এইচএসসি (HSC)',   labelEn: 'HSC' },
+  { value: 'psc',   labelBn: 'পিএসসি (PSC)',    labelEn: 'PSC' },
   { value: 'jsc',   labelBn: 'জেএসসি (JSC)',    labelEn: 'JSC' },
-  { value: 'alim',  labelBn: 'আলিম',             labelEn: 'Alim' },
-  { value: 'dakhil',labelBn: 'দাখিল',            labelEn: 'Dakhil' },
+  { value: 'alim',  labelBn: 'আলিম (Alim)',     labelEn: 'Alim' },
+  { value: 'dakhil',labelBn: 'দাখিল (Dakhil)',  labelEn: 'Dakhil' },
 ]
 
 const GROUP_OPTIONS = [

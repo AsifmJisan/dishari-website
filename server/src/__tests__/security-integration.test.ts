@@ -260,8 +260,8 @@ class FullInMemoryDb implements DbQueryable {
       const [id, userId] = params
       const idx = this.documents.findIndex((d) => d.id === id && d.user_id === userId)
       if (idx === -1) return { rows: [], rowCount: 0 }
-      this.documents.splice(idx, 1)
-      return { rows: [{ id }], rowCount: 1 }
+      const [removed] = this.documents.splice(idx, 1)
+      return { rows: [{ id: removed.id, sha256_hash: removed.sha256_hash }], rowCount: 1 }
     }
 
     if (sql.startsWith('SELECT * FROM applications WHERE user_id = $1')) {

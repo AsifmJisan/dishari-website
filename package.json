@@ -12,7 +12,7 @@
     "build": "pnpm --filter server build && pnpm --filter web build && pnpm --filter extension build",
     "start": "pnpm -r --parallel run start",
     "seed": "pnpm --filter server seed",
-    "test": "pnpm --filter server test && pnpm --filter extension test",
+    "test": "pnpm --filter server test && pnpm --filter server exec tsx --test ../web/src/lib/__tests__/result-print.test.ts && pnpm --filter extension test",
     "test:py": "python run_tests.py",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down"
