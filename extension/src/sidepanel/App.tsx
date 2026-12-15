@@ -10,8 +10,9 @@ import { LockerCopyCard } from './LockerCopyCard'
 import dishariMark from './assets/dishari_mark.svg'
 import mascotHead from './assets/jonobondhu_head.svg'
 
-const DISHARI_SERVICES_URL = 'http://localhost:3000/services'
-const DISHARI_DASHBOARD_URL = 'http://localhost:3000/dashboard?tab=applications'
+const DISHARI_WEB_BASE = 'https://dishari-website.vercel.app'
+const DISHARI_SERVICES_URL = `${DISHARI_WEB_BASE}/services`
+const DISHARI_DASHBOARD_URL = `${DISHARI_WEB_BASE}/dashboard?tab=applications`
 
 function getPreviewState(): RunState | null {
   if (typeof window === 'undefined') return null

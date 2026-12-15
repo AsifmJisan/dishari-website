@@ -4855,7 +4855,8 @@ function validateApiBaseUrl(rawUrl) {
   if (typeof rawUrl !== "string") return null;
   try {
     const parsed = new URL(rawUrl.trim());
-    if (!ALLOWED_API_ORIGINS.has(parsed.origin)) {
+    const isAllowedProdHost = ALLOWED_API_ORIGINS.has(parsed.origin) || parsed.protocol === "https:" && parsed.hostname.endsWith(".onrender.com");
+    if (!isAllowedProdHost) {
       return null;
     }
     if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") {

@@ -276,6 +276,7 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
           token: extAuth.token,
           expiresAt: extAuth.expiresAt,
           user: extAuth.user,
+          apiBaseUrl: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api',
         })
       }
 

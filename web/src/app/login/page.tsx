@@ -129,6 +129,7 @@ export default function LoginPage() {
           token: extIssued.token,
           expiresAt: extIssued.expiresAt,
           user: extIssued.user,
+          apiBaseUrl: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api',
         })
       }
 

@@ -10,9 +10,13 @@ export interface SignInGateProps {
 
 export function SignInGate({
   apiBaseUrl,
-  webLoginUrl = 'http://localhost:3000/login?extension=1',
+  webLoginUrl,
   onSignedIn,
 }: SignInGateProps) {
+  const [useLive, setUseLive] = useState(() => !apiBaseUrl.includes('localhost') && !apiBaseUrl.includes('127.0.0.1'))
+  const effectiveLoginUrl =
+    webLoginUrl ||
+    (useLive ? 'https://dishari-website.vercel.app/login?extension=1' : 'http://localhost:3000/login?extension=1')
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -20,9 +24,9 @@ export function SignInGate({
 
   const handleOpenWebLogin = () => {
     if (typeof chrome !== 'undefined' && chrome.tabs?.create) {
-      chrome.tabs.create({ url: webLoginUrl })
+      chrome.tabs.create({ url: effectiveLoginUrl })
     } else {
-      window.open(webLoginUrl, '_blank', 'noopener,noreferrer')
+      window.open(effectiveLoginUrl, '_blank', 'noopener,noreferrer')
     }
   }
 
@@ -108,6 +112,17 @@ export function SignInGate({
             {loading ? 'সাইন ইন হচ্ছে…' : 'সাইন ইন করুন'}
           </button>
         </form>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: 'var(--secondary)' }}>
+          <span>সার্ভার: {useLive ? 'Live (Vercel)' : 'Local (localhost)'}</span>
+          <button
+            type="button"
+            onClick={() => setUseLive((v) => !v)}
+            className="guide-lang-btn"
+          >
+            {useLive ? 'Switch to Local' : 'Switch to Live'}
+          </button>
+        </div>
       </div>
     </div>
   )

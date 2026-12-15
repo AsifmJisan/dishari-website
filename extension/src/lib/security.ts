@@ -3,6 +3,7 @@ import type { FillPlan, StartFillPayload } from '../types/messages'
 export const ALLOWED_WEB_ORIGINS = new Set<string>([
   'http://localhost:3000',
   'http://127.0.0.1:3000',
+  'https://dishari-website.vercel.app',
   'https://dishari.gov.bd',
   'https://www.dishari.gov.bd',
 ])
@@ -67,7 +68,10 @@ export function validateApiBaseUrl(rawUrl: unknown): string | null {
   if (typeof rawUrl !== 'string') return null
   try {
     const parsed = new URL(rawUrl.trim())
-    if (!ALLOWED_API_ORIGINS.has(parsed.origin)) {
+    const isAllowedProdHost =
+      ALLOWED_API_ORIGINS.has(parsed.origin) ||
+      (parsed.protocol === 'https:' && parsed.hostname.endsWith('.onrender.com'))
+    if (!isAllowedProdHost) {
       return null
     }
     if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
@@ -83,7 +87,10 @@ export function validateFileDownloadUrl(rawUrl: unknown): string | null {
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null
   try {
     const parsed = new URL(rawUrl.trim())
-    if (!ALLOWED_API_ORIGINS.has(parsed.origin)) {
+    const isAllowedProdHost =
+      ALLOWED_API_ORIGINS.has(parsed.origin) ||
+      (parsed.protocol === 'https:' && parsed.hostname.endsWith('.onrender.com'))
+    if (!isAllowedProdHost) {
       return null
     }
     if (!parsed.pathname.startsWith('/api/fill-files/')) {
