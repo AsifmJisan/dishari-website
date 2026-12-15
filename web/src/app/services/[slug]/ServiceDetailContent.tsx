@@ -97,6 +97,7 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
   const extensionState = useDishariExtension()
   const [oneClickLoading, setOneClickLoading] = useState<boolean>(false)
   const [launchNotice, setLaunchNotice] = useState<string | null>(null)
+  const [showMarksheetChoice, setShowMarksheetChoice] = useState<boolean>(false)
   const [showMarksheetFallback, setShowMarksheetFallback] = useState<boolean>(false)
   const [fallbackCaptcha, setFallbackCaptcha] = useState<{ sessionId: string; captchaImage: string; fields: any } | null>(null)
   const [fallbackResult, setFallbackResult] = useState<HscResultData | null>(null)
@@ -236,19 +237,16 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
     }
   }
 
-  const handlePrimaryApplyClick = async () => {
+  const launchPortalViaExtension = async () => {
     if (!service) return
     setLaunchNotice(null)
 
     if (!extensionState.connected) {
       setLaunchNotice(
         lang === 'bn'
-          ? 'দিশারী এক্সটেনশন সংযুক্ত নেই। অনুগ্রহ করে ক্রোম এক্সটেনশন চালু করুন।'
-          : 'Dishari extension not detected. Please install or enable the Chrome extension.'
+          ? 'দিশারী এক্সটেনশন সংযুক্ত নেই। অনুগ্রহ করে ক্রোম এক্সটেনশন চালু করুন এবং পেজটি রিলোড করুন।'
+          : 'Dishari extension not detected. Please enable the Chrome extension and refresh this page.'
       )
-      if (service.slug === 'ssc-hsc-marksheet') {
-        setShowMarksheetFallback(true)
-      }
       return
     }
 
@@ -269,7 +267,6 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
 
     setOneClickLoading(true)
     try {
-      // Ensure extension has fresh auth token
       const extAuth = await requestExtensionToken()
       if (extAuth) {
         await sendAuthHandoffToExtension({
@@ -310,9 +307,6 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
 
       if (!launched.ok) {
         setLaunchNotice(launched.error || (lang === 'bn' ? 'পোর্টাল চালু করা যায়নি।' : 'Could not launch portal.'))
-        if (service.slug === 'ssc-hsc-marksheet') {
-          setShowMarksheetFallback(true)
-        }
         return
       }
 
@@ -325,6 +319,42 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
       }
     } finally {
       setOneClickLoading(false)
+    }
+  }
+
+  const handlePrimaryApplyClick = async () => {
+    if (!service) return
+    if (service.slug === 'ssc-hsc-marksheet') {
+      setShowMarksheetChoice(true)
+      return
+    }
+    await launchPortalViaExtension()
+  }
+
+  const handleOpenJonobondhuMarksheet = async () => {
+    setShowMarksheetChoice(false)
+    setShowMarksheetFallback(true)
+    // Pre-fill from Document Locker if available
+    try {
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+      const csrfMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)dishari_csrf=([^;]+)/) : null
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (csrfMatch) headers['X-CSRF-Token'] = decodeURIComponent(csrfMatch[1])
+      const res = await fetch(`${apiBase}/result/locker-lookup`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({ examType: fbExamType }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (json?.found) {
+        if (json.found.roll) setFbRoll(String(json.found.roll))
+        if (json.found.registration) setFbReg(String(json.found.registration))
+        if (json.found.board) setFbBoard(String(json.found.board).toLowerCase())
+        if (json.found.examYear) setFbYear(String(json.found.examYear))
+      }
+    } catch {
+      // Ignore prefill error
     }
   }
 
@@ -991,6 +1021,45 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
             <button type="button" onClick={() => setLaunchNotice(null)} className="text-amber-800 cursor-pointer">
               ✕
             </button>
+          </div>
+        </div>
+      )}
+
+      {showMarksheetChoice && service.slug === 'ssc-hsc-marksheet' && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border-2 border-neutral-900 p-5 shadow-xl space-y-3">
+            <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
+              <h3 className="text-sm font-bold text-neutral-900">
+                {lang === 'bn' ? 'কিভাবে মার্কশিট দেখতে চান?' : 'How would you like to fetch your marksheet?'}
+              </h3>
+              <button type="button" onClick={() => setShowMarksheetChoice(false)} className="text-xs text-neutral-500 cursor-pointer">
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-neutral-600">
+              {lang === 'bn'
+                ? 'জনবন্ধু AI সরাসরি বোর্ড থেকে আপনার ফলাফল এনে দিতে পারে, অথবা আপনি নিজে সরকারি পোর্টালে (এক্সটেনশন সহায়তাসহ) ফলাফল দেখতে পারেন।'
+                : 'Jonobondhu AI can fetch your marksheet directly here, or you can open the official board portal with the extension.'}
+            </p>
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={handleOpenJonobondhuMarksheet}
+                className="w-full py-2.5 px-3 bg-[#006A4E] hover:bg-[#004D38] text-white text-xs font-bold cursor-pointer text-left"
+              >
+                {lang === 'bn' ? '১। জনবন্ধু AI দিয়ে ফলাফল আনুন (স্বয়ংক্রিয়)' : '1. Fetch with Jonobondhu AI (Recommended)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMarksheetChoice(false)
+                  launchPortalViaExtension()
+                }}
+                className="w-full py-2.5 px-3 border border-neutral-800 bg-white hover:bg-neutral-50 text-neutral-900 text-xs font-bold cursor-pointer text-left"
+              >
+                {lang === 'bn' ? '২। নিজে বোর্ড পোর্টালে দেখুন (এক্সটেনশন)' : '2. Fetch manually on Board Portal (Extension)'}
+              </button>
+            </div>
           </div>
         </div>
       )}

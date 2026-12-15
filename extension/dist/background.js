@@ -5917,30 +5917,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "LAUNCH_SERVICE_TAB") {
     ;
     (async () => {
-      const { serviceSlug, portalUrl, taskId, fillToken, apiBaseUrl, plan } = message.payload;
-      if (!isAllowedPortalOrigin(serviceSlug, portalUrl) && !/^https:\/\/[a-z0-9.-]+\.gov\.bd(\/|$)/i.test(portalUrl)) {
-        sendResponse({ ok: false, error: "Disallowed portal URL" });
-        return;
+      try {
+        const { serviceSlug, portalUrl, taskId, fillToken, apiBaseUrl, plan } = message.payload;
+        if (!isAllowedPortalOrigin(serviceSlug, portalUrl) && !/^https:\/\/[a-z0-9.-]+\.gov\.bd(\/|$)/i.test(portalUrl)) {
+          sendResponse({ ok: false, error: "Disallowed portal URL" });
+          return;
+        }
+        const tab = await chrome.tabs.create({ url: portalUrl, active: true });
+        if (tab.id !== void 0) {
+          await chrome.storage.session.set({ [SESSION_TAB_KEY]: tab.id });
+        }
+        if (taskId && fillToken && plan && getMap(serviceSlug)) {
+          await beginFillSession(serviceSlug, taskId, fillToken, plan, apiBaseUrl, false, false, "tab", tab.id, false).catch(() => {
+          });
+        } else {
+          const prev = await getState();
+          await setState({
+            ...prev,
+            serviceSlug,
+            taskId: taskId || null,
+            status: "idle",
+            stepLabelBn: "\u09B8\u09B9\u09BE\u09AF\u09BC\u09A4\u09BE \u09AE\u09CB\u09A1 \u09AA\u09CD\u09B0\u09B8\u09CD\u09A4\u09C1\u09A4"
+          });
+        }
+        const showPanelHint = await openSidePanelWithFallback(tab.id, tab.windowId);
+        sendResponse({ ok: true, tabId: tab.id, showPanelHint });
+      } catch (err) {
+        sendResponse({ ok: false, error: err instanceof Error ? err.message : "Failed to open portal tab" });
       }
-      const tab = await chrome.tabs.create({ url: portalUrl, active: true });
-      if (tab.id !== void 0) {
-        await chrome.storage.session.set({ [SESSION_TAB_KEY]: tab.id });
-      }
-      if (taskId && fillToken && plan && getMap(serviceSlug)) {
-        await beginFillSession(serviceSlug, taskId, fillToken, plan, apiBaseUrl, false, false, "tab", tab.id, false).catch(() => {
-        });
-      } else {
-        const prev = await getState();
-        await setState({
-          ...prev,
-          serviceSlug,
-          taskId: taskId || null,
-          status: "idle",
-          stepLabelBn: "\u09B8\u09B9\u09BE\u09AF\u09BC\u09A4\u09BE \u09AE\u09CB\u09A1 \u09AA\u09CD\u09B0\u09B8\u09CD\u09A4\u09C1\u09A4"
-        });
-      }
-      const showPanelHint = await openSidePanelWithFallback(tab.id, tab.windowId);
-      sendResponse({ ok: true, tabId: tab.id, showPanelHint });
     })();
     return true;
   }

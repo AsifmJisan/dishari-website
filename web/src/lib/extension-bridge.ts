@@ -109,8 +109,8 @@ export function launchServiceInExtension(payload: {
   return new Promise((resolve) => {
     const timeout = window.setTimeout(() => {
       window.removeEventListener('message', onAck)
-      resolve({ ok: false, error: 'Extension did not respond in time' })
-    }, 3500)
+      resolve({ ok: false, error: 'Extension did not respond in time (try refreshing this page)' })
+    }, 6000)
 
     const onAck = (event: MessageEvent) => {
       if (event.source !== window || event.origin !== window.location.origin) return
