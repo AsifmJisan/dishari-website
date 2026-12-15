@@ -4836,6 +4836,7 @@ var INITIAL_STATE = {
   fieldResults: {},
   dryRun: false,
   autoNext: true,
+  demoSpeed: true,
   envOverride: "mock",
   timeline: []
 };
@@ -5031,6 +5032,7 @@ async function beginFillSession(serviceSlug, taskId, fillToken, plan, apiBaseUrl
     fieldResults: preserveProgress ? prev.fieldResults : {},
     dryRun,
     autoNext: prev.autoNext ?? true,
+    demoSpeed: prev.demoSpeed ?? true,
     envOverride: prev.envOverride ?? map.env,
     timeline: preserveProgress ? capTimeline([
       ...prev.timeline,
@@ -5089,6 +5091,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     enqueueStateTask(async () => {
       const prev = await getState();
       const next = { ...prev, autoNext: Boolean(message.autoNext) };
+      await setState(next);
+      sendResponse({ ok: true, state: next });
+    });
+    return true;
+  }
+  if (message.type === "SET_DEMO_SPEED") {
+    enqueueStateTask(async () => {
+      const prev = await getState();
+      const next = { ...prev, demoSpeed: Boolean(message.demoSpeed) };
       await setState(next);
       sendResponse({ ok: true, state: next });
     });

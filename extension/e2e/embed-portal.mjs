@@ -42,10 +42,36 @@ function startServer() {
                   }
                 });
                 window.postMessage({ type: 'DISHARI_PING_EXTENSION' }, window.location.origin);
+                const DEMO_PLAN = {
+                  values: {
+                    'office.division': 'ঢাকা',
+                    'office.district': 'ঢাকা',
+                    'office.upazila': 'ধানমন্ডি',
+                    'office.officeName': 'ঢাকা দক্ষিণ সিটি কর্পোরেশন (অঞ্চল-১)',
+                    'office.deliveryAddress': 'বাড়ি ১২, রোড ৪, ধানমন্ডি, ঢাকা',
+                    'child.nameBn': 'আয়ান আহমেদ',
+                    'child.nameEn': 'Ayan Ahmed',
+                    'child.dob': '2024-05-14',
+                    'child.gender': 'পুরুষ',
+                    'child.birthCountry': 'বাংলাদেশ',
+                    'child.birthOrder': '1',
+                    'child.addressBn': 'বাড়ি ১২, রোড ৪, ধানমন্ডি, ঢাকা',
+                    'child.addressEn': 'House 12, Road 4, Dhanmondi, Dhaka',
+                    'father.nameBn': 'আহমেদ জামিল',
+                    'father.nameEn': 'Ahmed Jamil',
+                    'father.nid': '1990269123456',
+                    'father.nationality': 'বাংলাদেশী',
+                    'mother.nameBn': 'তানজিলা রহমান',
+                    'mother.nameEn': 'Tanzila Rahman',
+                    'mother.nid': '1993269654321',
+                    'mother.nationality': 'বাংলাদেশী',
+                  },
+                  files: [],
+                };
                 window.startEmbed = () => {
                   window.postMessage({
                     type: 'DISHARI_START_FILL',
-                    payload: { serviceSlug: 'birth-registration', taskId: 'demo-embed-1', fillToken: 'embed-token', mode: 'embedded' }
+                    payload: { serviceSlug: 'birth-registration', taskId: 'demo-embed-1', fillToken: 'embed-token-0123456789', mode: 'embedded', plan: DEMO_PLAN }
                   }, window.location.origin);
                   setTimeout(() => {
                     if (!ready) document.getElementById('fallback-banner').style.display = 'block';
@@ -119,7 +145,7 @@ async function run() {
               });
               window.postMessage({ type: 'DISHARI_PING_EXTENSION' }, window.location.origin);
               window.startEmbed = () => {
-                window.postMessage({ type: 'DISHARI_START_FILL', payload: { serviceSlug: 'birth-registration', taskId: 'demo-embed-1', fillToken: 'embed-token', mode: 'embedded' } }, window.location.origin);
+                window.postMessage({ type: 'DISHARI_START_FILL', payload: { serviceSlug: 'birth-registration', taskId: 'demo-embed-1', fillToken: 'embed-token-0123456789', mode: 'embedded', plan: { values: { 'office.division': 'ঢাকা' }, files: [] } } }, window.location.origin);
                 setTimeout(() => { if (!ready) document.getElementById('fallback-banner').style.display = 'block'; }, 8000);
               };
             </script></body></html>`,
@@ -129,6 +155,7 @@ async function run() {
 
     // 1. Embedded run fills mock form inside iframe without opening a new tab
     const page = await context.newPage()
+    page.on('console', (msg) => console.log('[page console]', msg.text()))
     page.on('pageerror', (err) => console.error('[embed pageerror]', err))
     const pagesBefore = context.pages().length
     await page.goto('http://127.0.0.1:3000/embed-host?frame=ok')
@@ -141,7 +168,7 @@ async function run() {
       btn.addEventListener('click', () => { window.__finalSubmitClicks += 1 })
     }).catch(() => {})
     try {
-      await page.waitForFunction(() => document.getElementById('last-status')?.textContent === 'waiting_captcha', null, { timeout: 15000 })
+      await page.waitForFunction(() => document.getElementById('last-status')?.textContent === 'waiting_captcha', null, { timeout: 30000 })
     } catch (e) {
       const diag = await page.evaluate(() => ({
         extReady: document.getElementById('ext-ready')?.textContent,
@@ -169,9 +196,10 @@ async function run() {
           payload: {
             serviceSlug: 'birth-registration',
             taskId: 'demo-embed-handoff',
-            fillToken: 'embed-token',
+            fillToken: 'embed-token-0123456789',
             mode: 'tab',
             preserveProgress: true,
+            plan: { values: { 'office.division': 'ঢাকা' }, files: [] },
           },
         },
         window.location.origin
@@ -200,7 +228,7 @@ async function run() {
         }
         window.addEventListener('message', onAck)
         window.postMessage(
-          { type: 'DISHARI_START_FILL', payload: { serviceSlug: 'unknown-slug', taskId: 'bad-1', fillToken: 'bad', mode: 'tab' } },
+          { type: 'DISHARI_START_FILL', payload: { serviceSlug: 'unknown-slug', taskId: 'bad-1', fillToken: 'bad-token-0123456789', mode: 'tab', plan: { values: {}, files: [] } } },
           window.location.origin
         )
       })

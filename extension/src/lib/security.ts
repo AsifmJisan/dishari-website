@@ -21,6 +21,11 @@ export const ALLOWED_PORTAL_ORIGINS_BY_SERVICE: Record<string, Set<string>> = {
     'http://localhost:3000',
     'http://127.0.0.1:3000',
   ]),
+  'nid-correction': new Set<string>([
+    'https://services.nidw.gov.bd',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+  ]),
 }
 
 export function getOriginFromUrl(url: string | undefined): string | null {
@@ -132,6 +137,9 @@ export function validateStartFillPayload(
       fillToken: obj.fillToken.trim(),
       apiBaseUrl,
       plan: obj.plan,
+      mode: obj.mode === 'embedded' ? 'embedded' : 'tab',
+      preserveProgress: Boolean(obj.preserveProgress),
+      mockHard: Boolean(obj.mockHard),
     },
   }
 }

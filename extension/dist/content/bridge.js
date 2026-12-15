@@ -85,7 +85,10 @@
         taskId: obj.taskId.trim(),
         fillToken: obj.fillToken.trim(),
         apiBaseUrl,
-        plan: obj.plan
+        plan: obj.plan,
+        mode: obj.mode === "embedded" ? "embedded" : "tab",
+        preserveProgress: Boolean(obj.preserveProgress),
+        mockHard: Boolean(obj.mockHard)
       }
     };
   }

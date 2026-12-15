@@ -4,6 +4,8 @@ import { fillField, isTodoSelector, type FetchFileBytesFn, type FilePayload } fr
 import { normalizeMatchText } from '../lib/normalize'
 import { narrateEvent, type NarrationEvent } from '../lib/narration'
 import { isForbiddenElement, safeClick, wasRecentExtensionClick } from '../lib/safeClick'
+import { removeOverlay, updateOverlay } from './overlay'
+import { glideCursorTo, prefersReducedMotion, removeAiCursor, typeDemoText } from './aiCursor'
 import type { FieldResultEntry, FillPlan, RunState, RuntimeMessage } from '../types/messages'
 
 let fieldMap: FormFieldMap | null = null
@@ -58,11 +60,27 @@ function highlightElement(selector: string, color = '#006A4E'): void {
   }
 }
 
+let overlayStepIndex = 1
+let overlayTotalSteps = 1
+let overlayStepLabel = 'প্রস্তুত'
+
 async function emitEvent(
   event: NarrationEvent,
   patch?: Extract<RuntimeMessage, { type: 'RUNNER_LOG_EVENT' }>['patch']
 ): Promise<void> {
   const entry = narrateEvent(event)
+  if (patch?.currentStepIndex) overlayStepIndex = patch.currentStepIndex
+  if (patch?.totalFieldCount && fieldMap) overlayTotalSteps = fieldMap.steps.length
+  if (patch?.stepLabelBn) overlayStepLabel = patch.stepLabelBn
+  if (!isEmbedded) {
+    updateOverlay({
+      stepIndex: overlayStepIndex,
+      totalSteps: fieldMap?.steps.length || overlayTotalSteps,
+      stepLabelBn: overlayStepLabel,
+      sentenceBn: entry.messageBn,
+      needsYouBn: patch?.needsYou?.messageBn || patch?.checkpointMessageBn || null,
+    })
+  }
   await chrome.runtime.sendMessage({
     type: 'RUNNER_LOG_EVENT',
     entry,
@@ -372,6 +390,7 @@ async function runAutofill() {
   const totalFields = fieldMap.steps.reduce((acc, s) => acc + s.fields.length, 0)
   let lastProgressAt = Date.now()
   let lastCheckpointKey: string | null = null
+  let animatedMsUsed = 0
 
   // Capture-phase submit guard: block any form submission triggered by an extension click
   const submitGuard = (e: SubmitEvent) => {
@@ -689,6 +708,29 @@ async function runAutofill() {
         )
 
         const startedAt = Date.now()
+        const canAnimate =
+          currentState?.demoSpeed !== false &&
+          !prefersReducedMotion() &&
+          animatedMsUsed < 25000 &&
+          !isTodoSelector(selector)
+        if (canAnimate) {
+          const targetEl = document.querySelector(selector)
+          if (targetEl instanceof HTMLElement && isElementVisible(targetEl)) {
+            const animStart = Date.now()
+            await glideCursorTo(targetEl, field.labelBn, false)
+            if (
+              (field.type === 'text' || field.type === 'textarea') &&
+              (targetEl instanceof HTMLInputElement || targetEl instanceof HTMLTextAreaElement) &&
+              typeof valueToFill === 'string' &&
+              valueToFill.length > 0 &&
+              valueToFill.length <= 30 &&
+              !targetEl.readOnly
+            ) {
+              await typeDemoText(targetEl, valueToFill, 18)
+            }
+            animatedMsUsed += Date.now() - animStart
+          }
+        }
         const result = await fillField(
           {
             from: field.from,
@@ -958,6 +1000,8 @@ async function runAutofill() {
     document.removeEventListener('submit', submitGuard, true)
   }
   } finally {
+    removeAiCursor()
+    if (!isEmbedded) removeOverlay()
     isRunnerActive = false
   }
 }

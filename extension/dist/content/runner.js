@@ -5152,6 +5152,191 @@
     }
   }
 
+  // src/content/overlay.ts
+  var OVERLAY_HOST_ID = "dishari-narration-overlay-host";
+  var shadowRootRef = null;
+  function ensureOverlay() {
+    if (shadowRootRef && document.getElementById(OVERLAY_HOST_ID)) {
+      return shadowRootRef;
+    }
+    const host = document.createElement("div");
+    host.id = OVERLAY_HOST_ID;
+    host.style.cssText = "position:fixed;top:12px;right:12px;z-index:2147483646;pointer-events:none;";
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = `
+    <style>
+      .card {
+        width: 320px;
+        background: #ffffff;
+        border: 2px solid #006A4E;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.16);
+        font-family: 'Kalpurush', system-ui, -apple-system, sans-serif;
+        color: #111827;
+        padding: 12px 14px;
+        pointer-events: auto;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: 700;
+        color: #006A4E;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 6px;
+        margin-bottom: 8px;
+      }
+      .dots { display: flex; gap: 4px; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: #d1d5db; }
+      .dot.done { background: #006A4E; }
+      .dot.active { background: #006A4E; box-shadow: 0 0 0 3px rgba(0,106,78,0.25); }
+      .sentence { font-size: 14px; font-weight: 600; line-height: 1.45; margin: 0; }
+      .needs {
+        margin-top: 8px;
+        padding: 8px 10px;
+        background: #fef2f2;
+        border: 1.5px solid #C8102E;
+        color: #991b1b;
+        font-size: 12px;
+        font-weight: 700;
+      }
+    </style>
+    <div class="card" role="status" aria-live="polite">
+      <div class="top">
+        <span id="d-step">\u09A6\u09BF\u09B6\u09BE\u09B0\u09C0 \u09B8\u09B9\u0995\u09BE\u09B0\u09C0</span>
+        <div class="dots" id="d-dots"></div>
+      </div>
+      <p class="sentence" id="d-sentence">\u09AA\u09CD\u09B0\u09B8\u09CD\u09A4\u09C1\u09A4 \u09B9\u099A\u09CD\u099B\u09C7\u2026</p>
+      <div class="needs" id="d-needs" style="display:none"></div>
+    </div>
+  `;
+    document.documentElement.appendChild(host);
+    shadowRootRef = shadow;
+    return shadow;
+  }
+  function updateOverlay(state) {
+    const shadow = ensureOverlay();
+    const stepEl = shadow.getElementById("d-step");
+    const dotsEl = shadow.getElementById("d-dots");
+    const sentenceEl = shadow.getElementById("d-sentence");
+    const needsEl = shadow.getElementById("d-needs");
+    if (stepEl) {
+      stepEl.textContent = `\u09A7\u09BE\u09AA ${state.stepIndex || 1}/${state.totalSteps || 1} \xB7 ${state.stepLabelBn}`;
+    }
+    if (dotsEl) {
+      const total = Math.max(1, state.totalSteps || 1);
+      dotsEl.innerHTML = Array.from({ length: total }).map((_, i) => {
+        const idx = i + 1;
+        const cls = idx < state.stepIndex ? "dot done" : idx === state.stepIndex ? "dot active" : "dot";
+        return `<span class="${cls}"></span>`;
+      }).join("");
+    }
+    if (sentenceEl) {
+      sentenceEl.textContent = state.sentenceBn;
+    }
+    if (needsEl) {
+      if (state.needsYouBn) {
+        needsEl.style.display = "block";
+        needsEl.textContent = `\u0986\u09AA\u09A8\u09BE\u09B0 \u0995\u09BE\u099C: ${state.needsYouBn}`;
+      } else {
+        needsEl.style.display = "none";
+      }
+    }
+  }
+  function removeOverlay() {
+    document.getElementById(OVERLAY_HOST_ID)?.remove();
+    shadowRootRef = null;
+  }
+
+  // src/content/aiCursor.ts
+  var CURSOR_HOST_ID = "dishari-ai-cursor-host";
+  var cursorShadow = null;
+  function prefersReducedMotion() {
+    return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  }
+  function ensureCursor() {
+    if (cursorShadow && document.getElementById(CURSOR_HOST_ID)) {
+      return cursorShadow;
+    }
+    const host = document.createElement("div");
+    host.id = CURSOR_HOST_ID;
+    host.style.cssText = "position:fixed;top:0;left:0;z-index:2147483647;pointer-events:none;";
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = `
+    <style>
+      .wrap {
+        position: fixed;
+        top: 0;
+        left: 0;
+        transform: translate3d(-999px, -999px, 0);
+        transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        pointer-events: none;
+      }
+      .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #006A4E;
+        border: 2px solid #ffffff;
+        box-shadow: 0 2px 8px rgba(0,106,78,0.45);
+      }
+      .lbl {
+        background: #006A4E;
+        color: #ffffff;
+        font-family: 'Kalpurush', system-ui, sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        white-space: nowrap;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .wrap { transition: none; }
+      }
+    </style>
+    <div class="wrap" id="c-wrap">
+      <div class="dot"></div>
+      <div class="lbl" id="c-lbl">\u0986\u09AE\u09BF \u09B2\u09BF\u0996\u099B\u09BF\u2026</div>
+    </div>
+  `;
+    document.documentElement.appendChild(host);
+    cursorShadow = shadow;
+    return shadow;
+  }
+  async function glideCursorTo(el, labelBn, instant) {
+    if (!(el instanceof HTMLElement)) return;
+    const shadow = ensureCursor();
+    const wrap = shadow.getElementById("c-wrap");
+    const lbl = shadow.getElementById("c-lbl");
+    if (lbl) lbl.textContent = `\u0986\u09AE\u09BF \u09B2\u09BF\u0996\u099B\u09BF: ${labelBn}`;
+    const rect = el.getBoundingClientRect();
+    const x = Math.max(8, Math.min(window.innerWidth - 180, rect.left + 10));
+    const y = Math.max(8, Math.min(window.innerHeight - 32, rect.top - 10));
+    if (wrap) {
+      wrap.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+    }
+    if (!instant && !prefersReducedMotion()) {
+      await new Promise((r) => setTimeout(r, 180));
+    }
+  }
+  async function typeDemoText(el, value, charDelayMs = 18) {
+    el.focus();
+    el.value = "";
+    for (let i = 0; i < value.length; i++) {
+      el.value = value.slice(0, i + 1);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, charDelayMs));
+    }
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function removeAiCursor() {
+    document.getElementById(CURSOR_HOST_ID)?.remove();
+    cursorShadow = null;
+  }
+
   // src/content/runner.ts
   var fieldMap = null;
   var SESSION_PROGRESS_KEY = "dishari_runner_progress";
@@ -5190,8 +5375,23 @@
       }
     }
   }
+  var overlayStepIndex = 1;
+  var overlayTotalSteps = 1;
+  var overlayStepLabel = "\u09AA\u09CD\u09B0\u09B8\u09CD\u09A4\u09C1\u09A4";
   async function emitEvent(event, patch) {
     const entry = narrateEvent(event);
+    if (patch?.currentStepIndex) overlayStepIndex = patch.currentStepIndex;
+    if (patch?.totalFieldCount && fieldMap) overlayTotalSteps = fieldMap.steps.length;
+    if (patch?.stepLabelBn) overlayStepLabel = patch.stepLabelBn;
+    if (!isEmbedded) {
+      updateOverlay({
+        stepIndex: overlayStepIndex,
+        totalSteps: fieldMap?.steps.length || overlayTotalSteps,
+        stepLabelBn: overlayStepLabel,
+        sentenceBn: entry.messageBn,
+        needsYouBn: patch?.needsYou?.messageBn || patch?.checkpointMessageBn || null
+      });
+    }
     await chrome.runtime.sendMessage({
       type: "RUNNER_LOG_EVENT",
       entry,
@@ -5467,6 +5667,7 @@
       const totalFields = fieldMap.steps.reduce((acc, s) => acc + s.fields.length, 0);
       let lastProgressAt = Date.now();
       let lastCheckpointKey = null;
+      let animatedMsUsed = 0;
       const submitGuard = (e) => {
         const submitter = e.submitter;
         const triggeredByExtension = wasRecentExtensionClick(500);
@@ -5733,6 +5934,18 @@
                 }
               );
               const startedAt = Date.now();
+              const canAnimate = currentState?.demoSpeed !== false && !prefersReducedMotion() && animatedMsUsed < 25e3 && !isTodoSelector(selector);
+              if (canAnimate) {
+                const targetEl = document.querySelector(selector);
+                if (targetEl instanceof HTMLElement && isElementVisible(targetEl)) {
+                  const animStart = Date.now();
+                  await glideCursorTo(targetEl, field.labelBn, false);
+                  if ((field.type === "text" || field.type === "textarea") && (targetEl instanceof HTMLInputElement || targetEl instanceof HTMLTextAreaElement) && typeof valueToFill === "string" && valueToFill.length > 0 && valueToFill.length <= 30 && !targetEl.readOnly) {
+                    await typeDemoText(targetEl, valueToFill, 18);
+                  }
+                  animatedMsUsed += Date.now() - animStart;
+                }
+              }
               const result = await fillField(
                 {
                   from: field.from,
@@ -5986,6 +6199,8 @@
         document.removeEventListener("submit", submitGuard, true);
       }
     } finally {
+      removeAiCursor();
+      if (!isEmbedded) removeOverlay();
       isRunnerActive = false;
     }
   }

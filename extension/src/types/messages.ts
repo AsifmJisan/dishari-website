@@ -71,6 +71,7 @@ export interface RunState {
   fieldResults: Record<string, FieldResultEntry>
   dryRun?: boolean
   autoNext?: boolean
+  demoSpeed?: boolean
   envOverride?: 'mock' | 'live'
   timeline: TimelineEntry[]
 }
@@ -121,6 +122,7 @@ export type RuntimeMessage =
   | { type: 'RESET_TO_IDLE' }
   | { type: 'SET_DRY_RUN'; dryRun: boolean }
   | { type: 'SET_AUTO_NEXT'; autoNext: boolean }
+  | { type: 'SET_DEMO_SPEED'; demoSpeed: boolean }
   | { type: 'SET_ENV_OVERRIDE'; env: 'mock' | 'live' }
   | { type: 'SAVE_BLANK_SNAPSHOT' }
   | { type: 'RESUME_RUN' }

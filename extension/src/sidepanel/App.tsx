@@ -567,6 +567,26 @@ export default function App() {
         {devMode && (
           <section className="card" aria-label="ডেভেলপার টুলস">
             <p className="text-secondary">ডেভেলপার টুলস</p>
+            <label className="popover-row" style={{ cursor: 'pointer' }}>
+              <span className="popover-label">পরবর্তী ধাপ আমি নিজে চাপব</span>
+              <input
+                type="checkbox"
+                checked={state?.autoNext === false}
+                onChange={(e) =>
+                  chrome.runtime?.sendMessage({ type: 'SET_AUTO_NEXT', autoNext: !e.target.checked } satisfies RuntimeMessage)
+                }
+              />
+            </label>
+            <label className="popover-row" style={{ cursor: 'pointer' }}>
+              <span className="popover-label">ধীর গতিতে দেখান (ডেমো)</span>
+              <input
+                type="checkbox"
+                checked={state?.demoSpeed !== false}
+                onChange={(e) =>
+                  chrome.runtime?.sendMessage({ type: 'SET_DEMO_SPEED', demoSpeed: e.target.checked } satisfies RuntimeMessage)
+                }
+              />
+            </label>
             <div className="popover-row">
               <span className="popover-label">পরিবেশ (env)</span>
               <button

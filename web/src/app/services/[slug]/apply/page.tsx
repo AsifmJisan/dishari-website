@@ -17,6 +17,7 @@ import {
   type EmbeddedRunState,
 } from '@/lib/embed-portal'
 import DocketCopyPanel from '@/components/services/DocketCopyPanel'
+import AnimatedRunStepper from '@/components/services/AnimatedRunStepper'
 import type { FillPlan } from '@/types'
 
 function getLoggedInUserId(): number {
@@ -279,6 +280,8 @@ export default function EmbeddedPortalApplyPage({
                   {formatNumber(view.filledCount, 'bn')}টি পূরণ · {formatNumber(view.unfilledCount, 'bn')}টি আপনার
                 </p>
               )}
+
+              {extension.connected && <AnimatedRunStepper view={view} isBn={isBn} />}
 
               {extension.connected && embeddedMode === 'fallback_prompt' && (
                 <div className="border-2 border-[#C8102E] bg-[#FFF4CE] p-3 space-y-2 text-sm text-[#6B4A00]" role="alert">
