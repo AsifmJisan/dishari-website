@@ -310,17 +310,18 @@ export default function App() {
     return (
       <SignInGate
         apiBaseUrl={auth.apiBaseUrl}
-        onSignedIn={({ token, expiresAt, user }) => {
+        onSignedIn={({ token, expiresAt, user, apiBaseUrl }) => {
+          const resolvedApi = apiBaseUrl || auth.apiBaseUrl
           if (typeof chrome !== 'undefined' && chrome.runtime?.id) {
             chrome.runtime.sendMessage(
-              { type: 'AUTH_HANDOFF', token, expiresAt, user, apiBaseUrl: auth.apiBaseUrl } satisfies RuntimeMessage,
+              { type: 'AUTH_HANDOFF', token, expiresAt, user, apiBaseUrl: resolvedApi } satisfies RuntimeMessage,
               (res) => {
                 if (res?.auth) setAuth(res.auth as ExtensionAuthState)
-                else setAuth({ authenticated: true, user, apiBaseUrl: auth.apiBaseUrl })
+                else setAuth({ authenticated: true, user, apiBaseUrl: resolvedApi })
               }
             )
           } else {
-            setAuth({ authenticated: true, user, apiBaseUrl: auth.apiBaseUrl })
+            setAuth({ authenticated: true, user, apiBaseUrl: resolvedApi })
           }
         }}
       />

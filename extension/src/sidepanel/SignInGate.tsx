@@ -5,7 +5,7 @@ import dishariMark from './assets/dishari_mark.svg'
 export interface SignInGateProps {
   apiBaseUrl: string
   webLoginUrl?: string
-  onSignedIn: (payload: { token: string; expiresAt?: string; user: AuthUserSummary }) => void
+  onSignedIn: (payload: { token: string; expiresAt?: string; user: AuthUserSummary; apiBaseUrl?: string }) => void
 }
 
 export function SignInGate({
@@ -14,6 +14,12 @@ export function SignInGate({
   onSignedIn,
 }: SignInGateProps) {
   const [useLive, setUseLive] = useState(true)
+  const [liveApiUrl, setLiveApiUrl] = useState(() =>
+    !apiBaseUrl.includes('localhost') && !apiBaseUrl.includes('127.0.0.1') ? apiBaseUrl : ''
+  )
+  const effectiveApiBaseUrl = useLive
+    ? (liveApiUrl.trim().replace(/\/+$/, '') || apiBaseUrl)
+    : 'http://localhost:5000/api'
   const effectiveLoginUrl =
     webLoginUrl ||
     (useLive ? 'https://dishari-website.vercel.app/login?extension=1' : 'http://localhost:3000/login?extension=1')
@@ -36,10 +42,14 @@ export function SignInGate({
       setError('ইমেইল/মোবাইল এবং পাসওয়ার্ড লিখুন।')
       return
     }
+    if (useLive && effectiveApiBaseUrl.includes('localhost')) {
+      setError('লাইভ মোডে সরাসরি লগইন করতে উপরের "Dishari-তে সাইন ইন করুন" বোতাম ব্যবহার করুন অথবা Live API URL দিন।')
+      return
+    }
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`${apiBaseUrl}/auth/login`, {
+      const res = await fetch(`${effectiveApiBaseUrl}/auth/login`, {
         method: 'POST',
         credentials: 'omit',
         headers: { 'Content-Type': 'application/json' },
@@ -59,6 +69,7 @@ export function SignInGate({
         token: json.extensionToken,
         expiresAt: json.extensionTokenExpiresAt,
         user: json.user,
+        apiBaseUrl: effectiveApiBaseUrl,
       })
     } catch {
       setError('সার্ভারের সাথে সংযোগ করা যায়নি।')
@@ -85,6 +96,18 @@ export function SignInGate({
         <div className="auth-divider">অথবা ইমেইল ও পাসওয়ার্ড</div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {useLive && (
+            <div className="auth-field">
+              <label className="auth-label">Live API URL (Render)</label>
+              <input
+                type="url"
+                value={liveApiUrl}
+                onChange={(e) => setLiveApiUrl(e.target.value)}
+                placeholder="https://your-backend.onrender.com/api"
+                className="auth-input"
+              />
+            </div>
+          )}
           <div className="auth-field">
             <label className="auth-label">ইমেইল বা মোবাইল নম্বর</label>
             <input
