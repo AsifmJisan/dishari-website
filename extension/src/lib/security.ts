@@ -11,10 +11,11 @@ export const ALLOWED_WEB_ORIGINS = new Set<string>([
 export const ALLOWED_API_ORIGINS = new Set<string>([
   'http://localhost:5000',
   'http://127.0.0.1:5000',
+  'https://dishari-website.onrender.com',
   'https://api.dishari.gov.bd',
 ])
 
-export const DEFAULT_API_BASE_URL = 'http://localhost:5000/api'
+export const DEFAULT_API_BASE_URL = 'https://dishari-website.onrender.com/api'
 
 export const ALLOWED_PORTAL_ORIGINS_BY_SERVICE: Record<string, Set<string>> = {
   'birth-registration': new Set<string>([

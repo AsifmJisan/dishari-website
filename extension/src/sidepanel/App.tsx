@@ -74,7 +74,7 @@ export default function App() {
   const [auth, setAuth] = useState<ExtensionAuthState>(() => ({
     authenticated: Boolean(previewState),
     user: previewState ? { id: 1, full_name: 'Preview' } : null,
-    apiBaseUrl: 'http://localhost:5000/api',
+    apiBaseUrl: 'https://dishari-website.onrender.com/api',
   }))
   const [guideLang, setGuideLang] = useState<'bn' | 'en'>('bn')
   const [onMarksheetTab, setOnMarksheetTab] = useState(false)

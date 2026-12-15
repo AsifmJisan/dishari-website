@@ -62,7 +62,7 @@ export function MarksheetPanel({ lang, onSessionExpired }: MarksheetPanelProps) 
     if (typeof chrome === 'undefined' || !chrome.storage?.session) return
     chrome.storage.session.get(['dishari_ext_token', 'dishari_ext_api_base'], async (res) => {
       const token = res.dishari_ext_token as string | undefined
-      const apiBase = (res.dishari_ext_api_base as string | undefined) || 'http://localhost:5000/api'
+      const apiBase = (res.dishari_ext_api_base as string | undefined) || 'https://dishari-website.onrender.com/api'
       if (!token) return
       try {
         const r = await fetch(`${apiBase}/result/locker-lookup`, {
@@ -97,7 +97,7 @@ export function MarksheetPanel({ lang, onSessionExpired }: MarksheetPanelProps) 
       if (msg.type !== 'BOARD_RESULT_DETECTED') return
       chrome.storage.session.get(['dishari_ext_token', 'dishari_ext_api_base'], async (res) => {
         const token = res.dishari_ext_token as string | undefined
-        const apiBase = (res.dishari_ext_api_base as string | undefined) || 'http://localhost:5000/api'
+        const apiBase = (res.dishari_ext_api_base as string | undefined) || 'https://dishari-website.onrender.com/api'
         if (!token) return
         try {
           const r = await fetch(`${apiBase}/result/parse-sheet`, {
@@ -161,7 +161,7 @@ export function MarksheetPanel({ lang, onSessionExpired }: MarksheetPanelProps) 
     setError(null)
     chrome.storage.session.get(['dishari_ext_token', 'dishari_ext_api_base'], async (res) => {
       const token = res.dishari_ext_token as string | undefined
-      const apiBase = (res.dishari_ext_api_base as string | undefined) || 'http://localhost:5000/api'
+      const apiBase = (res.dishari_ext_api_base as string | undefined) || 'https://dishari-website.onrender.com/api'
       if (!token) {
         onSessionExpired()
         return

@@ -4,9 +4,10 @@
   var ALLOWED_API_ORIGINS = /* @__PURE__ */ new Set([
     "http://localhost:5000",
     "http://127.0.0.1:5000",
+    "https://dishari-website.onrender.com",
     "https://api.dishari.gov.bd"
   ]);
-  var DEFAULT_API_BASE_URL = "http://localhost:5000/api";
+  var DEFAULT_API_BASE_URL = "https://dishari-website.onrender.com/api";
   function validateApiBaseUrl(rawUrl) {
     if (rawUrl === void 0 || rawUrl === null || rawUrl === "") {
       return DEFAULT_API_BASE_URL;

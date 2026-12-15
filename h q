@@ -1,0 +1,472 @@
+[33mcommit f5b3ff1ebcb3db31e64f0221d9b552b06bc2fe51[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Tue Dec 15 23:30:40 2026 +0600
+
+    fix: support custom live API URL in extension SignInGate
+
+[33mcommit ddca5e01fd0f7808368423efa892bd54664fa567[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Tue Dec 15 23:23:28 2026 +0600
+
+    fix: guard PersonalizedFeed required_docs.join and default extension sign-in to live Vercel
+
+[33mcommit 83bb102e75b91a68dd136647a0a2cb7bd40c39b3[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Tue Dec 15 22:58:07 2026 +0600
+
+    feat: support live Vercel & Render origins and cross-site session cookies
+
+[33mcommit b0d93433bb1a2bc998d3485de81badd7518db14e[m[33m ([m[1;31mmy-fork/main[m[33m)[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Tue Dec 15 22:35:11 2026 +0600
+
+    feat: add extension sign-in gate, page-reading AI guide, pinned marksheet service, and one-click launch
+
+[33mcommit e38d6e26d73ca1e8334ea89bbbe9e1bf8157a230[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Tue Dec 15 21:20:31 2026 +0600
+
+    make extension more capable
+
+[33mcommit 68934154044df362ea59351632c057eddf40e212[m
+Author: Raghu Ram <tntopon25@gmail.com>
+Date:   Mon Dec 14 23:20:58 2026 +0600
+
+    ocr time1
+
+[33mcommit e944f6ca6ba3cfbc285b14e2cbbe162513939f44[m
+Author: Raghu Ram <tntopon25@gmail.com>
+Date:   Mon Dec 14 22:58:20 2026 +0600
+
+    ocr time
+
+[33mcommit dc5637f3fa474df1aae8e080a7271e9040668674[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Dec 14 22:31:02 2026 +0600
+
+    Restore auth exports in web/src/lib/api.ts for Vercel build
+
+[33mcommit 2957f1dd9311706825b9333299935ae89a26bde1[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Dec 14 22:26:13 2026 +0600
+
+    Fix server TypeScript build errors for Render
+
+[33mcommit 46e195032fa7a7e85938364cd4c23e6570022e58[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Dec 14 22:19:50 2026 +0600
+
+    Merge origin/main and resolve conflicts with local changes
+
+[33mcommit 1f52a0fbbf24a4134705517a2de72862c71e8a2e[m
+Author: Raghu Ram <tntopon25@gmail.com>
+Date:   Sun Dec 13 19:02:36 2026 +0600
+
+    DISHARI Monorepo
+
+[33mcommit b4ff7ca83c6cbc4e18aeb2eefc99b1608d46a0c1[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Sat Dec 12 19:21:38 2026 +0600
+
+    integrated groq
+
+[33mcommit fee7eca835d2459e3eb6af63787f3b541fcd4e8c[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Dec 10 20:59:38 2026 +0600
+
+    rework UI and locker system. build prototype extension
+
+[33mcommit 6696f0a85301afb4f2b1394a7d9a77b3fdd146b0[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 16:08:57 2026 +0600
+
+    feat(how-it-works): expand showcase across 5 platform pillars with warm civic scrollytelling and taskbar-safe input padding
+
+[33mcommit 6b504e1a43ecf49af7c70e6395e18f6aa0bf4394[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 16:00:00 2026 +0600
+
+    fix(privacy): completely sanitize and replace all test admit card data with generic sample placeholders
+
+[33mcommit 451f518c163f5cd857be6ba725b3277f477cfff2[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 15:54:27 2026 +0600
+
+    fix(design): align /how-it-works with warm civic design system with sticky scrollytelling and add Home button to navbar
+
+[33mcommit ba62215201759020287c1f40ea1da77801b7031f[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 15:49:27 2026 +0600
+
+    feat: add Apple-style interactive How-It-Works architecture showcase and compact mobile mascot
+
+[33mcommit 11793262e69ba3f4e6411b561fd0e794e359b039[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 15:17:24 2026 +0600
+
+    fix(web): improve error handling and status reporting in admit card scanner
+
+[33mcommit a3577e682882484d258f999fae726ad090b815b1[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 14:52:00 2026 +0600
+
+    fix(ocr): commit traineddata files for Render deployment and add resilient fallback worker creation
+
+[33mcommit 2bb9106fa3cb85f50046f32f8727cce061fa886f[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 13:56:34 2026 +0600
+
+    feat: add comprehensive SSC admit card OCR detection and result fetching support
+
+[33mcommit 5ba1b81a4b543a544cae091a777014718aea7a7f[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 13:44:06 2026 +0600
+
+    feat(chat): live HSC result fetcher, human-in-the-loop CAPTCHA, UI font & layout overhaul, and monorepo dev workflow
+
+[33mcommit 5e0b8a322b8d6cf3b8657f01f14eabe352b6d829[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 10:35:49 2026 +0600
+
+    docs(readme): format and clean up section headers
+
+[33mcommit a39fbe4a567455f2c50e2e0268ebda5834775ac1[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 00:27:50 2026 +0600
+
+    docs: update README with Jonobondhu AI assistant and portal architecture
+    
+    - Document Jonobondhu AI conversational assistant and autonomous civic transit
+    - Update feature roadmap, tech stack, and verification instructions
+
+[33mcommit b6ab798f2c153eb0587303af5b935bc3026b52b1[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 00:27:08 2026 +0600
+
+    feat(chat): implement draggable speech bubble window and dynamic edge-peeking physics
+    
+    - Enable dragging chat window anywhere on screen via titlebar pointer capture
+    - Add proximity-based mascot physics: peeks when window is near a screen edge, retreats off-screen when dragged to center
+    - Synchronize directional speech bubble tail and vertical tracking
+    - Integrate jonobondhu_head avatar across titlebar, message stream, and transit HUD
+
+[33mcommit 1a83b1b98ca61d986d42c925f615b2f5d1d3f9b5[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 00:26:05 2026 +0600
+
+    feat(mascot): introduce handcrafted stop-motion robot mascot and asset pipeline
+    
+    - Add individual alpha-masked 3D robot frames and optimized WebP assets
+    - Include jonobondhu_head.svg and lossless WebP/PNG for avatar badges
+    - Implement JonobondhuMascot component with continuous calm stop-motion loop, natural blinking, greeting waves, and click-open mouth reactions
+
+[33mcommit e99a6b289eebb5112bfe289dab4452c0a6bea0e5[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 00:25:11 2026 +0600
+
+    feat(ui): enrich home dashboard with dynamic civic pulse and personalized feed
+    
+    - Replace static counters with interactive civic metrics and quick access categories
+    - Add PersonalizedFeed component recommending citizen services based on profile/activity
+    - Enhance login and registration onboarding flows with bilingual support and smart validation
+
+[33mcommit 3fe583ab67b38764df8403ff074346090ce87c3a[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 18 00:24:33 2026 +0600
+
+    feat(nlp): enhance civic query understanding and autonomous navigation
+    
+    - Expand conversational intent recognition for colloquial Bengali queries (e.g., 'এনআইডি তে নিয়ে যাও')
+    - Add structured navigation cards with breadcrumb trails and direct deep-links
+    - Add automated verification tests in test_ai_navigation.py
+
+[33mcommit 310fc411f2c712660fe9d341e4a151d87cbb5e2a[m
+Merge: b11974a ef7d0dd
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 23:45:00 2026 +0600
+
+    Merge branch 'feature/ocr-sharp-pipeline' into main
+
+[33mcommit ef7d0ddfc2a07193c4dc3f3340fa28e1882baec9[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 23:42:00 2026 +0600
+
+    feat(ocr): upgrade JavaScript OCR with Sharp preprocessing, bilingual Tesseract, and full field extraction
+
+[33mcommit b11974ab0909006b923e1f9d693909fdabd49a2b[m
+Merge: 9595da7 eaab674
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 22:45:00 2026 +0600
+
+    Merge branch 'feature/document-locker' into main
+
+[33mcommit eaab674bef0fa74e86f40628ce9fe51fded60d7d[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 22:39:50 2026 +0600
+
+    feat(ui): rework dashboard into Google Drive spacious full-width layout with lightbox viewer and collapsible details
+
+[33mcommit 1674704fb5336d07be49948b61d23de7e73a19a1[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 22:28:51 2026 +0600
+
+    fix(locker): ensure document persistence on refresh, accurate storage meter, and live file counters
+
+[33mcommit c35de0274abb01dc3803021af9f07811fc57a084[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 22:14:57 2026 +0600
+
+    feat(locker): upgrade Document Locker to full citizen file management system with optimistic saves and folder organization
+
+[33mcommit 9595da7a613f47c63e8fd9cd4c9472185738dc74[m
+Merge: fc8b326 941c08c
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 22:10:00 2026 +0600
+
+    Merge branch 'feature/ai-ocr-scanner' into main
+
+[33mcommit 941c08c8083da66561a024977b2ff7cd0c7caff2[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 22:02:40 2026 +0600
+
+    fix(ocr): enhance BDRIS birth certificate extraction, auto-type detection, and field cleaning
+
+[33mcommit 50f1c32a6c29c0fb5a8f9981ea1598a527f55982[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 21:53:03 2026 +0600
+
+    fix(ocr): replace hardcoded fallback with real JavaScript Tesseract OCR engine
+
+[33mcommit 54f817a5720aad78e0878ab21f61daa5b222db51[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 21:24:21 2026 +0600
+
+    feat(ocr): implement AI OCR document scanner, locker metadata extraction, and service application autofill
+
+[33mcommit fc8b3266274435a297e6ef9f0c7377551a44e278[m
+Merge: a68277b 1b19330
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 20:15:00 2026 +0600
+
+    Merge branch 'feature/citizen-services-qa' into main
+
+[33mcommit 1b1933056dd1960f5507f6e180c0b2179dbadcfc[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 20:08:45 2026 +0600
+
+    feat(qa): add Python automated QA test suite and configure GitHub Linguist detection
+
+[33mcommit c4c40c1b117ef849d3566df8f6067345e6c35b45[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 19:59:28 2026 +0600
+
+    feat(services): add 15 new verified citizen services doubling directory to 30 services
+
+[33mcommit a68277bf946cd80d05c5adfc4cfbb61bb7590a30[m
+Merge: 47fe7e9 64bcac7
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 19:45:00 2026 +0600
+
+    Merge branch 'feature/jonobondhu-ai-assistant' into main
+
+[33mcommit 64bcac77528a1311a58bd6b0778edebdab471977[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 19:39:49 2026 +0600
+
+    fix(logo): scale English Dishari logo typography and expand SVG viewBox to prevent clipping
+
+[33mcommit 7c03241e4fb5359e2cf57f4a7d840dabeb9ba14a[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 19:34:23 2026 +0600
+
+    feat(ai): add full-screen autonomous AI navigation HUD and laser teleport transition
+
+[33mcommit b8a9a7eaf04c61bc200757e0fbdfbd72c542c34c[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 19:29:05 2026 +0600
+
+    fix(copy): rename internal promo labels to official civic Guide/Overview
+
+[33mcommit ed7f09ab5d669e46b176f183c654a232e4afc951[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 19:24:40 2026 +0600
+
+    feat(ai): smooth morph animation between floating button and chat window on open and close
+
+[33mcommit 874231b93bfa86e4a9403aed1a6f140ff95eb591[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 19:03:40 2026 +0600
+
+    fix(ui): hide hero logo when screen width is too narrow to display alongside search bar
+
+[33mcommit 32a5fd958bff4d479fc583ad718cc1b404ad95c0[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 18:59:00 2026 +0600
+
+    refactor: replace fictional case study personas with real administrative challenges & solutions
+
+[33mcommit 61011d7eb054960d0f28a39838596a1c5fae1a1c[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 18:54:34 2026 +0600
+
+    chore(ui): remove outdated coming-soon AI teaser section from home page
+
+[33mcommit 566f8e0bf182a871fb0534f18cb07d821ab15f3a[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 18:49:44 2026 +0600
+
+    feat(ai): cinematic promo greeting, window resize & symmetrical floating button in Jonobondhu AI
+
+[33mcommit 0f4b0795fda25048b6f3f7b03be71975442b3259[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Mon Nov 16 18:38:16 2026 +0600
+
+    feat(ai): add natural language navigation to Jonobondhu AI
+
+[33mcommit 47fe7e977c8e64df052ba62be1c3dc1ff6033e5c[m
+Merge: fc62f00 3aa7638
+Author: Asif <asifmjisan@gmail.com>
+Date:   Fri Nov 13 12:20:00 2026 +0600
+
+    Merge branch 'feature/civic-platform-cloud' into main
+
+[33mcommit 3aa7638bc3da452f3a4487c4103086d655974b62[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Fri Nov 13 12:16:59 2026 +0600
+
+    fix(web): add vercel.json with framework nextjs
+
+[33mcommit 895fa1606578656f44ce4ad277be8835fde2651a[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Fri Nov 13 12:10:41 2026 +0600
+
+    fix(web): remove experimental cacheComponents and partialPrefetching to fix Vercel 404
+
+[33mcommit 83cbdc92d595bebc7d4d9e9457931b0f05a4fc19[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Fri Nov 13 11:39:37 2026 +0600
+
+    fix(server): move @types and typescript to dependencies for production render build
+
+[33mcommit d9f8029bcfc83dba38b683d2526485808ec3fb12[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Fri Nov 13 11:30:34 2026 +0600
+
+    feat(platform): complete Dishari civic platform, bag checker, speech assistant, opportunities & Neon cloud setup
+
+[33mcommit fc62f00b92cb4d17b5026535e2f7469c16fade12[m
+Merge: a2b3fde aff9766
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 11 11:00:00 2026 +0600
+
+    Merge branch 'feature/civic-design-system' into main
+
+[33mcommit aff97666fadd1293fabfcc9aaf1c933851cbddc9[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 11 10:55:57 2026 +0600
+
+    feat(ui): add Windows 10 animations and revamp document checklist UI
+
+[33mcommit 0eedd79c8483fb8926c3c7349e0dbad371e41b13[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 11 08:54:57 2026 +0600
+
+    chore(config): add environment templates and update project tracking
+
+[33mcommit efc19a9db831b479ba44170db0d335b528aefc9a[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Fri Nov 6 19:16:58 2026 +0600
+
+    feat(ui): implement interactive Jonobondhu bubble, dashboard views, and service applications
+
+[33mcommit e39e45e0f502a45547cf5b3de7bd210e0e6214b3[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 09:15:03 2026 +0600
+
+    feat(core): implement core civic navigation and service directory
+
+[33mcommit d1509c937c41a6fcd83457c64f544951c2784e56[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 01:26:18 2026 +0600
+
+    feat(logo): make SVG logo transparent and provide dark/light SVG variants with DishariLogo component
+
+[33mcommit 6b392bec91a85077c757c74e37b6d97c0b2ba929[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 01:13:40 2026 +0600
+
+    feat(ui): eliminate all pill & AI card remnants across login, register, about, dashboard, and navbar, with dishari_logo integration
+
+[33mcommit 7be52cb086458351fc193bbec3628d8ca677bfe1[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 01:05:28 2026 +0600
+
+    feat(ui): adopt human-made civic broadside design philosophy, add Kalpurush font, remove AI card & pill patterns, and implement dishari_logo
+
+[33mcommit 7271743536a6657c9522fb24e66db64701950041[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 00:47:21 2026 +0600
+
+    feat(services): redesign services and service detail UI according to ui-design-spec, remove tab encapsulation, and update todo.md
+
+[33mcommit a2b3fde9e38b0153e7f6aa8f8658cafa59bba269[m
+Merge: 34d7cc0 741315d
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 00:35:00 2026 +0600
+
+    Merge branch 'feature/backend-api-docker' into main
+
+[33mcommit 34d7cc052f6be0cc1f5878bb4ef9304b36a531e9[m
+Merge: a819b2d 8a74184
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 00:30:00 2026 +0600
+
+    Merge branch 'feature/ui-foundation' into main
+
+[33mcommit 8a741848e72c24b84f14e85f32cdc79b61c6d33a[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 00:29:29 2026 +0600
+
+    build: configure pnpm workspace monorepo for root dev command
+
+[33mcommit 741315dd98ea334743608626a77213abccd6d0fd[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 00:21:03 2026 +0600
+
+    fix(server): audit and correct service fee inaccuracies against official gazettes
+
+[33mcommit 5c7d9cd1875203ed3c1b0143d4bc27a4863ece05[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Thu Nov 5 00:00:34 2026 +0600
+
+    feat(server): separate backend server with Docker PostgreSQL database and real service data
+
+[33mcommit b627619076c3bb9b5d3705140f5d125766fcaccc[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 4 23:48:17 2026 +0600
+
+    docs: update todo.md with strictly completed items
+
+[33mcommit 7c4abe56815f7b2de5a1489faadfffc57e5ba234[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 4 23:03:18 2026 +0600
+
+    feat: Phase 1 base website - complete civic UI foundation
+
+[33mcommit 0ffed27aeab7c5a12d14f3956d8a991a88a8ebe6[m
+Author: Asif <asifmjisan@gmail.com>
+Date:   Wed Nov 4 22:36:02 2026 +0600
+
+    chore: initialize monorepo configuration and gitignore
+
+[33mcommit a819b2dd7bee3e03255b1699fd9b66272d61df6a[m
+Author: sayed-hridoy <sayedhridoy100@gmail.com>
+Date:   Mon Nov 2 21:40:51 2026 +0600
+
+    Fix header formatting in README.md
+
+[33mcommit 5af42284ebd5e1adcb9af94f9c378fdbbef40802[m
+Author: sayed-hridoy <sayedhridoy100@gmail.com>
+Date:   Mon Nov 2 21:39:26 2026 +0600
+
+    Initial commit

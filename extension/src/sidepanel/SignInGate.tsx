@@ -9,16 +9,12 @@ export interface SignInGateProps {
 }
 
 export function SignInGate({
-  apiBaseUrl,
   webLoginUrl,
   onSignedIn,
 }: SignInGateProps) {
   const [useLive, setUseLive] = useState(true)
-  const [liveApiUrl, setLiveApiUrl] = useState(() =>
-    !apiBaseUrl.includes('localhost') && !apiBaseUrl.includes('127.0.0.1') ? apiBaseUrl : ''
-  )
   const effectiveApiBaseUrl = useLive
-    ? (liveApiUrl.trim().replace(/\/+$/, '') || apiBaseUrl)
+    ? 'https://dishari-website.onrender.com/api'
     : 'http://localhost:5000/api'
   const effectiveLoginUrl =
     webLoginUrl ||
@@ -40,10 +36,6 @@ export function SignInGate({
     e.preventDefault()
     if (!identifier.trim() || !password) {
       setError('ইমেইল/মোবাইল এবং পাসওয়ার্ড লিখুন।')
-      return
-    }
-    if (useLive && effectiveApiBaseUrl.includes('localhost')) {
-      setError('লাইভ মোডে সরাসরি লগইন করতে উপরের "Dishari-তে সাইন ইন করুন" বোতাম ব্যবহার করুন অথবা Live API URL দিন।')
       return
     }
     setLoading(true)
@@ -96,18 +88,6 @@ export function SignInGate({
         <div className="auth-divider">অথবা ইমেইল ও পাসওয়ার্ড</div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {useLive && (
-            <div className="auth-field">
-              <label className="auth-label">Live API URL (Render)</label>
-              <input
-                type="url"
-                value={liveApiUrl}
-                onChange={(e) => setLiveApiUrl(e.target.value)}
-                placeholder="https://your-backend.onrender.com/api"
-                className="auth-input"
-              />
-            </div>
-          )}
           <div className="auth-field">
             <label className="auth-label">ইমেইল বা মোবাইল নম্বর</label>
             <input

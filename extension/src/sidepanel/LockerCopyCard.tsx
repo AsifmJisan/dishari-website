@@ -60,7 +60,7 @@ export function LockerCopyCard({ serviceSlug, lang, onSessionExpired }: LockerCo
     }
     chrome.storage.session.get(['dishari_ext_token', 'dishari_ext_api_base'], async (res) => {
       const token = res.dishari_ext_token as string | undefined
-      const apiBase = (res.dishari_ext_api_base as string | undefined) || 'http://localhost:5000/api'
+      const apiBase = (res.dishari_ext_api_base as string | undefined) || 'https://dishari-website.onrender.com/api'
       if (!token) {
         setLoading(false)
         return

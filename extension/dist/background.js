@@ -4811,9 +4811,10 @@ function containsSensitiveIdNumber(text) {
 var ALLOWED_API_ORIGINS = /* @__PURE__ */ new Set([
   "http://localhost:5000",
   "http://127.0.0.1:5000",
+  "https://dishari-website.onrender.com",
   "https://api.dishari.gov.bd"
 ]);
-var DEFAULT_API_BASE_URL = "http://localhost:5000/api";
+var DEFAULT_API_BASE_URL = "https://dishari-website.onrender.com/api";
 var ALLOWED_PORTAL_ORIGINS_BY_SERVICE = {
   "birth-registration": /* @__PURE__ */ new Set([
     "https://bdris.gov.bd",
@@ -5005,7 +5006,7 @@ async function getAuthState() {
   const res = await chrome.storage.session.get([SESSION_EXT_TOKEN_KEY, SESSION_EXT_USER_KEY, SESSION_EXT_API_KEY]);
   const token = res[SESSION_EXT_TOKEN_KEY];
   const user = res[SESSION_EXT_USER_KEY] ?? null;
-  const apiBaseUrl = res[SESSION_EXT_API_KEY] || "http://localhost:5000/api";
+  const apiBaseUrl = res[SESSION_EXT_API_KEY] || "https://dishari-website.onrender.com/api";
   return {
     authenticated: typeof token === "string" && token.length > 0 && Boolean(user),
     user,
@@ -5676,7 +5677,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "AUTH_HANDOFF") {
     ;
     (async () => {
-      const apiBase = validateApiBaseUrl(message.apiBaseUrl) || "http://localhost:5000/api";
+      const apiBase = validateApiBaseUrl(message.apiBaseUrl) || "https://dishari-website.onrender.com/api";
       await chrome.storage.session.set({
         [SESSION_EXT_TOKEN_KEY]: message.token,
         [SESSION_EXT_USER_KEY]: message.user,
@@ -5698,7 +5699,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       const stored = await chrome.storage.session.get([SESSION_EXT_TOKEN_KEY, SESSION_EXT_API_KEY]);
       const token = stored[SESSION_EXT_TOKEN_KEY];
-      const apiBase = stored[SESSION_EXT_API_KEY] || "http://localhost:5000/api";
+      const apiBase = stored[SESSION_EXT_API_KEY] || "https://dishari-website.onrender.com/api";
       if (token) {
         await fetch(`${apiBase}/auth/extension-logout`, {
           method: "POST",
@@ -5869,7 +5870,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       const stored = await chrome.storage.session.get([SESSION_EXT_TOKEN_KEY, SESSION_EXT_API_KEY]);
       const token = stored[SESSION_EXT_TOKEN_KEY];
-      const apiBase = stored[SESSION_EXT_API_KEY] || "http://localhost:5000/api";
+      const apiBase = stored[SESSION_EXT_API_KEY] || "https://dishari-website.onrender.com/api";
       if (!token) {
         sendResponse({ ok: false, status: 401, error: "UNAUTHENTICATED" });
         return;

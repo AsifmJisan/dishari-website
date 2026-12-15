@@ -154,7 +154,7 @@ async function getAuthState(): Promise<ExtensionAuthState> {
   const res = await chrome.storage.session.get([SESSION_EXT_TOKEN_KEY, SESSION_EXT_USER_KEY, SESSION_EXT_API_KEY])
   const token = res[SESSION_EXT_TOKEN_KEY]
   const user = res[SESSION_EXT_USER_KEY] ?? null
-  const apiBaseUrl = (res[SESSION_EXT_API_KEY] as string | undefined) || 'http://localhost:5000/api'
+  const apiBaseUrl = (res[SESSION_EXT_API_KEY] as string | undefined) || 'https://dishari-website.onrender.com/api'
   return {
     authenticated: typeof token === 'string' && token.length > 0 && Boolean(user),
     user,
@@ -896,7 +896,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
 
   if (message.type === 'AUTH_HANDOFF') {
     ;(async () => {
-      const apiBase = validateApiBaseUrl(message.apiBaseUrl) || 'http://localhost:5000/api'
+      const apiBase = validateApiBaseUrl(message.apiBaseUrl) || 'https://dishari-website.onrender.com/api'
       await chrome.storage.session.set({
         [SESSION_EXT_TOKEN_KEY]: message.token,
         [SESSION_EXT_USER_KEY]: message.user,
@@ -918,7 +918,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
     ;(async () => {
       const stored = await chrome.storage.session.get([SESSION_EXT_TOKEN_KEY, SESSION_EXT_API_KEY])
       const token = stored[SESSION_EXT_TOKEN_KEY] as string | undefined
-      const apiBase = (stored[SESSION_EXT_API_KEY] as string | undefined) || 'http://localhost:5000/api'
+      const apiBase = (stored[SESSION_EXT_API_KEY] as string | undefined) || 'https://dishari-website.onrender.com/api'
       if (token) {
         await fetch(`${apiBase}/auth/extension-logout`, {
           method: 'POST',
@@ -1108,7 +1108,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendRespo
     ;(async () => {
       const stored = await chrome.storage.session.get([SESSION_EXT_TOKEN_KEY, SESSION_EXT_API_KEY])
       const token = stored[SESSION_EXT_TOKEN_KEY] as string | undefined
-      const apiBase = (stored[SESSION_EXT_API_KEY] as string | undefined) || 'http://localhost:5000/api'
+      const apiBase = (stored[SESSION_EXT_API_KEY] as string | undefined) || 'https://dishari-website.onrender.com/api'
       if (!token) {
         sendResponse({ ok: false, status: 401, error: 'UNAUTHENTICATED' })
         return
