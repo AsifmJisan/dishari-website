@@ -13,7 +13,7 @@ export function SignInGate({
   webLoginUrl,
   onSignedIn,
 }: SignInGateProps) {
-  const [useLive, setUseLive] = useState(() => !apiBaseUrl.includes('localhost') && !apiBaseUrl.includes('127.0.0.1'))
+  const [useLive, setUseLive] = useState(true)
   const effectiveLoginUrl =
     webLoginUrl ||
     (useLive ? 'https://dishari-website.vercel.app/login?extension=1' : 'http://localhost:3000/login?extension=1')

@@ -915,7 +915,7 @@ export function PersonalizedFeed({ user }: PersonalizedFeedProps) {
 
                       <div className="mt-3 text-[11px] text-neutral-500 font-mono">
                         <span>{isBn ? 'প্রয়োজনীয় নথি:' : 'Required:'} </span>
-                        <strong>{item.required_docs.join(', ')}</strong>
+                        <strong>{(Array.isArray(item.required_docs) ? item.required_docs : []).join(', ')}</strong>
                       </div>
                     </div>
 
