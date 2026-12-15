@@ -552,6 +552,8 @@ export async function logoutUser(): Promise<{ success: boolean }> {
     // Always clear client state even if server is unreachable
   } finally {
     if (typeof window !== 'undefined') {
+      localStorage.removeItem('dishari_user')
+      localStorage.removeItem('dishari_logged_in')
       window.dispatchEvent(new Event('dishari_auth_change'))
     }
   }

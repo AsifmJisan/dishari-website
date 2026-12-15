@@ -292,13 +292,13 @@ export function clearSessionCookies(res: Response): void {
   res.clearCookie(SESSION_COOKIE_NAME, {
     httpOnly: true,
     secure: isProd,
-    sameSite: 'lax',
+    sameSite: isProd ? 'none' : 'lax',
     path: '/',
   })
   res.clearCookie(CSRF_COOKIE_NAME, {
     httpOnly: false,
     secure: isProd,
-    sameSite: 'lax',
+    sameSite: isProd ? 'none' : 'lax',
     path: '/',
   })
 }
