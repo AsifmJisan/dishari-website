@@ -107,6 +107,7 @@ export const NAV_ALLOWLIST: Record<string, NavAllowlistEntry> = {
 
 // Known service slugs from the Dishari catalog
 const SERVICE_NAV_ALLOWLIST: Record<string, { titleBn: string; titleEn: string }> = {
+  'ssc-hsc-marksheet': { titleBn: 'এসএসসি ও এইচএসসি মার্কশিট / ফলাফল', titleEn: 'SSC & HSC Marksheet / Result' },
   'nid-correction': { titleBn: 'এনআইডি সংশোধন', titleEn: 'NID Correction' },
   passport: { titleBn: 'ই-পাসপোর্ট আবেদন', titleEn: 'e-Passport Application' },
   'passport-renewal': { titleBn: 'পাসপোর্ট নবায়ন', titleEn: 'Passport Renewal' },

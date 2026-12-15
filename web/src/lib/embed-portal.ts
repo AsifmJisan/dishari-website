@@ -7,6 +7,29 @@ export interface EmbedPortalConfig {
   titleEn: string
 }
 
+export const PORTAL_ALLOWLIST_BY_SLUG: Record<string, string> = {
+  'ssc-hsc-marksheet': 'https://www.educationboardresults.gov.bd/',
+  'birth-registration': 'https://bdris.gov.bd/br/application',
+  'birth-registration-correction': 'https://bdris.gov.bd/',
+  'death-registration': 'https://bdris.gov.bd/',
+  'nid-correction': 'https://services.nidw.gov.bd/',
+  passport: 'https://www.epassport.gov.bd/',
+  'passport-renewal': 'https://www.epassport.gov.bd/',
+  'police-clearance': 'https://pcc.police.gov.bd/',
+  'tin-certificate': 'https://secure.incometax.gov.bd/',
+  'tax-return': 'https://etaxnbr.gov.bd/',
+  'driving-license': 'https://bsp.brta.gov.bd/',
+  'vehicle-fitness': 'https://bsp.brta.gov.bd/',
+  'land-mutation': 'https://mutation.land.gov.bd/',
+  'land-khatian': 'https://eporcha.gov.bd/',
+  'land-tax': 'https://ldtax.gov.bd/',
+}
+
+export function resolveAllowlistedPortalUrl(slug: string): string | null {
+  const clean = String(slug || '').trim().toLowerCase()
+  return PORTAL_ALLOWLIST_BY_SLUG[clean] ?? null
+}
+
 export const EMBED_PORTAL_ALLOWLIST: Record<string, EmbedPortalConfig> = {
   'birth-registration': {
     slug: 'birth-registration',

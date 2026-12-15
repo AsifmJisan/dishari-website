@@ -26,6 +26,14 @@ export const ALLOWED_PORTAL_ORIGINS_BY_SERVICE: Record<string, Set<string>> = {
     'http://localhost:3000',
     'http://127.0.0.1:3000',
   ]),
+  'ssc-hsc-marksheet': new Set<string>([
+    'https://www.educationboardresults.gov.bd',
+    'https://educationboardresults.gov.bd',
+    'http://www.educationboardresults.gov.bd',
+    'http://educationboardresults.gov.bd',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+  ]),
 }
 
 export function getOriginFromUrl(url: string | undefined): string | null {
@@ -175,16 +183,25 @@ export function validateSenderForMessage(
 
     case 'STOP_RUN':
     case 'DUMP_ACTIVE_TAB_FIELDS':
+    case 'GET_AUTH_STATE':
+    case 'SIGN_OUT':
+    case 'CAPTURE_PAGE_SNAPSHOT':
+    case 'HIGHLIGHT_REF':
+    case 'ASSISTANT_CHAT':
+    case 'SUBMIT_PREFLIGHT_CONFIRM':
+    case 'FILL_BOARD_RESULT_FORM':
       if (isExtensionUi) return { allowed: true }
       return { allowed: false, reason: `${messageType} restricted to extension UI` }
 
-    case 'START_FILL': {
+    case 'START_FILL':
+    case 'AUTH_HANDOFF':
+    case 'LAUNCH_SERVICE_TAB': {
       if (!sender.tab) {
-        return { allowed: false, reason: 'START_FILL must originate from an allowlisted web tab' }
+        return { allowed: false, reason: `${messageType} must originate from an allowlisted web tab` }
       }
       const senderUrl = sender.url || sender.tab.url || sender.origin
       if (!isAllowedWebOrigin(senderUrl)) {
-        return { allowed: false, reason: 'START_FILL origin is not allowlisted' }
+        return { allowed: false, reason: `${messageType} origin is not allowlisted` }
       }
       return { allowed: true }
     }

@@ -131,6 +131,17 @@ export function csrfProtectionMiddleware(req: Request, res: Response, next: Next
     return
   }
 
+  const authHeader = req.headers.authorization
+  if (typeof authHeader === 'string' && /^Bearer\s+.+/i.test(authHeader)) {
+    next()
+    return
+  }
+
+  if (req.path === '/api/auth/login' || req.path === '/api/auth/register') {
+    next()
+    return
+  }
+
   const sessionCookie = req.cookies?.[SESSION_COOKIE_NAME]
   if (!sessionCookie) {
     next()

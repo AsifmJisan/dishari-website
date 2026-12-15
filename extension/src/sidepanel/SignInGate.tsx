@@ -1,0 +1,114 @@
+import React, { useState } from 'react'
+import type { AuthUserSummary } from '../types/messages'
+import dishariMark from './assets/dishari_mark.svg'
+
+export interface SignInGateProps {
+  apiBaseUrl: string
+  webLoginUrl?: string
+  onSignedIn: (payload: { token: string; expiresAt?: string; user: AuthUserSummary }) => void
+}
+
+export function SignInGate({
+  apiBaseUrl,
+  webLoginUrl = 'http://localhost:3000/login?extension=1',
+  onSignedIn,
+}: SignInGateProps) {
+  const [identifier, setIdentifier] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const handleOpenWebLogin = () => {
+    if (typeof chrome !== 'undefined' && chrome.tabs?.create) {
+      chrome.tabs.create({ url: webLoginUrl })
+    } else {
+      window.open(webLoginUrl, '_blank', 'noopener,noreferrer')
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!identifier.trim() || !password) {
+      setError('ইমেইল/মোবাইল এবং পাসওয়ার্ড লিখুন।')
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(`${apiBaseUrl}/auth/login`, {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: identifier.trim(),
+          password,
+          client: 'extension',
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.extensionToken || !json.user) {
+        setError(json.error || 'সাইন ইন ব্যর্থ হয়েছে।')
+        setLoading(false)
+        return
+      }
+      onSignedIn({
+        token: json.extensionToken,
+        expiresAt: json.extensionTokenExpiresAt,
+        user: json.user,
+      })
+    } catch {
+      setError('সার্ভারের সাথে সংযোগ করা যায়নি।')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div data-testid="sign-in-gate" className="auth-gate-shell">
+      <div className="auth-gate-card">
+        <div className="auth-gate-brand">
+          <img src={dishariMark} alt="Dishari" />
+          <div>
+            <h1 className="auth-gate-title">দিশারী সহকারী</h1>
+            <p className="auth-gate-sub">ব্যবহার শুরু করতে সাইন ইন করুন</p>
+          </div>
+        </div>
+
+        <button type="button" onClick={handleOpenWebLogin} className="btn-primary">
+          Dishari-তে সাইন ইন করুন
+        </button>
+
+        <div className="auth-divider">অথবা ইমেইল ও পাসওয়ার্ড</div>
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div className="auth-field">
+            <label className="auth-label">ইমেইল বা মোবাইল নম্বর</label>
+            <input
+              type="text"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="name@example.com অথবা 017..."
+              className="auth-input"
+            />
+          </div>
+          <div className="auth-field">
+            <label className="auth-label">পাসওয়ার্ড</label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="auth-input"
+            />
+          </div>
+
+          {error && <p className="auth-error">{error}</p>}
+
+          <button type="submit" disabled={loading} className="btn-secondary">
+            {loading ? 'সাইন ইন হচ্ছে…' : 'সাইন ইন করুন'}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}

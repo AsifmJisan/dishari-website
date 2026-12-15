@@ -26,6 +26,7 @@ import { recordAuditEvent } from './audit/auditLog.js'
 import { invalidateOcrCacheByHash, runJavaScriptOCR } from './ocrEngine.js'
 import {
   parseAdmitCardFields,
+  parseResultHtml,
   initResultSession,
   fetchResultWithCaptcha,
   validateExamFields,
@@ -44,6 +45,7 @@ import {
 import { buildFillPlan, SUPPORTED_AUTOFILL_SERVICES } from './fillPlanBuilder.js'
 import { signScopedToken, verifyScopedToken } from './fillTokens.js'
 import { handleJonobondhuChat, MAX_USER_MESSAGE_CHARS } from './chat/handler.js'
+import { handleExtensionAssistantChat, type ExtensionAssistantDeps } from './chat/assistantHandler.js'
 import { checkChatRateLimit } from './chat/rateLimit.js'
 import { streamChatResultAsSse } from './chat/stream.js'
 
@@ -272,6 +274,7 @@ export interface CreateAppOptions {
   uploadRateLimitMax?: number
   resultFetchImpl?: ResultFetchLike
   ocrRunner?: typeof runJavaScriptOCR
+  assistantDeps?: ExtensionAssistantDeps
 }
 
 export function createApp(db: DbQueryable, options: CreateAppOptions = {}): express.Express {
@@ -292,7 +295,7 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
   app.use(
     cors({
       origin: (origin, cb) => {
-        if (isOriginAllowed(origin, config.allowedOrigins, config.allowedExtensionIds)) {
+        if (isOriginAllowed(origin, config.allowedOrigins, config.allowedExtensionIds, config.isProduction)) {
           return cb(null, true)
         }
         return cb(new Error('Origin not allowed by CORS'))
@@ -374,7 +377,7 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
         query += ` AND (LOWER(name_bn) LIKE $${params.length} OR LOWER(name_en) LIKE $${params.length})`
       }
 
-      query += ' ORDER BY id ASC'
+      query += ' ORDER BY pin_order ASC, id ASC'
       const result = await db.query(query, params)
       return res.json(result.rows)
     } catch {
@@ -1038,6 +1041,86 @@ export function createApp(db: DbQueryable, options: CreateAppOptions = {}): expr
       return res.status(201).json({ success: true, document: saved.rows[0] })
     } catch {
       return res.status(500).json({ error: 'Failed to save exam result to locker' })
+    }
+  })
+
+  app.post('/api/result/parse-sheet', requireAuth, async (req, res) => {
+    try {
+      const html = typeof req.body?.html === 'string' ? req.body.html : ''
+      if (!html.trim()) {
+        return res.status(400).json({ error: 'Result HTML is required' })
+      }
+      const result = parseResultHtml(html, {
+        roll: typeof req.body?.roll === 'string' ? req.body.roll.trim() : undefined,
+        registration: typeof req.body?.registration === 'string' ? req.body.registration.trim() : undefined,
+        board: typeof req.body?.board === 'string' ? req.body.board.trim() : undefined,
+        examYear: typeof req.body?.examYear === 'string' ? req.body.examYear.trim() : undefined,
+        examType: typeof req.body?.examType === 'string' ? req.body.examType.trim() : undefined,
+      })
+      return res.json({ success: true, result })
+    } catch (error: any) {
+      return res.status(400).json({
+        error: error instanceof Error ? error.message : 'Failed to parse result sheet',
+      })
+    }
+  })
+
+  // ─── EXTENSION ASSISTANT AI (AUTHENTICATED ONLY, NO PII LOGGING) ───────────
+
+  app.post('/api/assistant/chat', requireAuth, async (req, res) => {
+    try {
+      const userId = req.auth!.userId
+      const { message, history, lang, serviceSlug, snapshot } = req.body ?? {}
+      if (typeof message !== 'string' || !message.trim()) {
+        return res.status(400).json({ error: 'Message is required' })
+      }
+      if (message.length > MAX_USER_MESSAGE_CHARS) {
+        return res.status(400).json({ error: `Message exceeds ${MAX_USER_MESSAGE_CHARS} characters` })
+      }
+
+      const rate = checkChatRateLimit(`assistant:user:${userId}`)
+      if (!rate.allowed) {
+        return res.status(429).json({
+          error: 'Too many assistant requests. Please wait a moment.',
+          retryAfterSec: rate.retryAfterSec,
+        })
+      }
+
+      const result = await handleExtensionAssistantChat(
+        {
+          message,
+          lang: lang === 'en' ? 'en' : 'bn',
+          history: Array.isArray(history) ? history : [],
+          serviceSlug: typeof serviceSlug === 'string' ? serviceSlug : null,
+          snapshot,
+          userId,
+        },
+        {
+          queryFn: (sql, params) => db.query(sql, params),
+          ...options.assistantDeps,
+        }
+      )
+
+      // Audit log with zero PII (no message text, no snapshot text)
+      await recordAuditEvent(db, {
+        actorUserId: userId,
+        actorRole: req.auth!.role,
+        action: 'assistant.chat',
+        resourceType: 'extension_assistant',
+        resourceId: typeof serviceSlug === 'string' ? serviceSlug.slice(0, 64) : undefined,
+        outcome: 'success',
+        ipAddress: req.ip,
+        requestId: req.requestId,
+        metadata: {
+          source: result.source,
+          provider: result.provider,
+          hasHighlight: Boolean(result.highlightRef),
+        },
+      })
+
+      return res.json(result)
+    } catch {
+      return res.status(500).json({ error: 'Assistant request failed' })
     }
   })
 

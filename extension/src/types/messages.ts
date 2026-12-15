@@ -112,6 +112,60 @@ export interface DumpedFieldInfo {
   options?: Array<{ value: string; text: string }>
 }
 
+export interface SnapshotField {
+  ref: string
+  label: string
+  type: string
+  required?: boolean
+  filled: boolean
+  error?: string
+}
+
+export interface SnapshotButton {
+  ref: string
+  text: string
+}
+
+export interface SnapshotLink {
+  ref: string
+  text: string
+}
+
+export interface PageSnapshot {
+  url: string
+  title: string
+  stepHeading?: string
+  progressText?: string
+  headings: string[]
+  fields: SnapshotField[]
+  buttons: SnapshotButton[]
+  links: SnapshotLink[]
+  messages: string[]
+}
+
+export interface AuthUserSummary {
+  id: number
+  full_name: string
+  phone?: string
+  email?: string | null
+  citizen_id?: string
+}
+
+export interface ExtensionAuthState {
+  authenticated: boolean
+  user: AuthUserSummary | null
+  apiBaseUrl: string
+}
+
+export interface LaunchServicePayload {
+  serviceSlug: string
+  portalUrl: string
+  taskId?: string
+  fillToken?: string
+  apiBaseUrl?: string
+  plan?: FillPlan
+}
+
 export type RuntimeMessage =
   | { type: 'START_FILL'; payload: StartFillPayload }
   | { type: 'START_DEMO_FILL'; dryRun?: boolean }
@@ -135,6 +189,28 @@ export type RuntimeMessage =
   | { type: 'SCROLL_IFRAME_INTO_VIEW' }
   | { type: 'GET_ACTIVE_PLAN' }
   | { type: 'DUMP_ACTIVE_TAB_FIELDS' }
+  | { type: 'AUTH_HANDOFF'; token: string; expiresAt?: string; user: AuthUserSummary; apiBaseUrl?: string }
+  | { type: 'GET_AUTH_STATE' }
+  | { type: 'SIGN_OUT' }
+  | { type: 'AUTH_STATE_UPDATED'; auth: ExtensionAuthState }
+  | { type: 'CAPTURE_PAGE_SNAPSHOT' }
+  | { type: 'HIGHLIGHT_REF'; ref: string }
+  | { type: 'PAGE_STEP_CHANGED'; snapshot: PageSnapshot }
+  | {
+      type: 'ASSISTANT_CHAT'
+      message: string
+      lang: 'bn' | 'en'
+      history?: Array<{ role: 'user' | 'assistant'; text: string }>
+      serviceSlug?: string | null
+      snapshot: PageSnapshot
+    }
+  | { type: 'LAUNCH_SERVICE_TAB'; payload: LaunchServicePayload }
+  | { type: 'SUBMIT_PREFLIGHT_CONFIRM'; overrides: Record<string, string> }
+  | {
+      type: 'FILL_BOARD_RESULT_FORM'
+      fields: { examType: string; examYear: string; board: string; roll: string; registration: string }
+    }
+  | { type: 'BOARD_RESULT_DETECTED'; html: string; url: string }
   | {
       type: 'RUNNER_LOG_EVENT'
       entry: Omit<TimelineEntry, 'id' | 'timestamp'>

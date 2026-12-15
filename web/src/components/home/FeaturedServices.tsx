@@ -67,14 +67,16 @@ export function FeaturedServices() {
       .then((data) => {
         if (active) {
           const topSlugs = [
+            'ssc-hsc-marksheet',
             'passport',
             'nid-correction',
             'birth-registration',
             'widow-allowance',
             'scholarship',
-            'trade-license',
           ]
-          const filtered = data.filter((s) => topSlugs.includes(s.slug))
+          const filtered = topSlugs
+            .map((slug) => data.find((s) => s.slug === slug))
+            .filter((s): s is Service => Boolean(s))
           setFeaturedServices(filtered.length > 0 ? filtered : data.slice(0, 6))
           setLoading(false)
         }

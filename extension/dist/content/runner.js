@@ -5337,7 +5337,193 @@
     cursorShadow = null;
   }
 
+  // src/lib/redact.ts
+  function redactSensitiveText(text) {
+    if (!text) return "";
+    return text.replace(/(^|\D)(?:\d{10}|\d{13}|\d{17})(?=\D|$)/g, "$1[REDACTED_ID]").replace(
+      /(^|[^\u09E6-\u09EF])(?:[\u09E6-\u09EF]{10}|[\u09E6-\u09EF]{13}|[\u09E6-\u09EF]{17})(?=[^\u09E6-\u09EF]|$)/g,
+      "$1[REDACTED_ID]"
+    ).replace(/(?:\+?8801|01)[3-9]\d{8}\b/g, "[REDACTED_PHONE]").replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[REDACTED_EMAIL]").replace(
+      /\b(roll|reg(?:istration)?|রোল|রেজিস্ট্রেশন)\s*[:#-]?\s*[0-9\u09E6-\u09EF]{4,12}\b/gi,
+      "$1: [REDACTED]"
+    );
+  }
+
+  // src/content/snapshot.ts
+  var MAX_SNAPSHOT_BYTES = 6e3;
+  var SENSITIVE_ATTR_RE = /password|passwd|otp|pin|cvv|card|payment|captcha|recaptcha|security.?code/i;
+  function isElementVisible(el) {
+    const htmlEl = el;
+    if (htmlEl.hidden) return false;
+    if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+      const style = window.getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+    }
+    return true;
+  }
+  function getFieldLabel(doc, el) {
+    const id = el.getAttribute("id");
+    if (id) {
+      const labelEl = doc.querySelector(`label[for="${id.replace(/"/g, '\\"')}"]`);
+      if (labelEl?.textContent) return labelEl.textContent.trim();
+    }
+    const parentLabel = el.closest("label");
+    if (parentLabel?.textContent) return parentLabel.textContent.trim();
+    const aria = el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name") || id || "";
+    return aria.trim();
+  }
+  function getFieldError(el) {
+    const ariaInvalid = el.getAttribute("aria-invalid") === "true";
+    const describedBy = el.getAttribute("aria-errormessage") || el.getAttribute("aria-describedby");
+    if (describedBy && el.ownerDocument) {
+      const errEl = el.ownerDocument.getElementById(describedBy);
+      if (errEl?.textContent?.trim()) {
+        return redactSensitiveText(errEl.textContent.trim()).slice(0, 120);
+      }
+    }
+    const container = el.closest(".form-group, .field, .input-group, div");
+    const errChild = container?.querySelector('.error, .invalid-feedback, .text-danger, [role="alert"]');
+    if (errChild?.textContent?.trim()) {
+      return redactSensitiveText(errChild.textContent.trim()).slice(0, 120);
+    }
+    if (ariaInvalid) return "Validation error";
+    return void 0;
+  }
+  function isSensitiveField(el, label) {
+    const tag = el.tagName.toLowerCase();
+    const type = (el.getAttribute("type") || (tag === "select" ? "select" : tag)).toLowerCase();
+    if (type === "password" || type === "hidden") return true;
+    const name = el.getAttribute("name") || "";
+    const id = el.getAttribute("id") || "";
+    const autocomplete = el.getAttribute("autocomplete") || "";
+    return SENSITIVE_ATTR_RE.test(type) || SENSITIVE_ATTR_RE.test(name) || SENSITIVE_ATTR_RE.test(id) || SENSITIVE_ATTR_RE.test(label) || SENSITIVE_ATTR_RE.test(autocomplete);
+  }
+  function isFieldFilled(el) {
+    const tag = el.tagName.toLowerCase();
+    if (tag === "input") {
+      const input = el;
+      const type = (input.type || "text").toLowerCase();
+      if (type === "checkbox" || type === "radio") return Boolean(input.checked);
+      return Boolean(input.value && input.value.trim().length > 0);
+    }
+    if (tag === "textarea") {
+      return Boolean(el.value?.trim().length);
+    }
+    if (tag === "select") {
+      const sel = el;
+      return Boolean(sel.value && sel.value.trim().length > 0);
+    }
+    return false;
+  }
+  function sanitizeUrl(rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      return `${parsed.origin}${parsed.pathname}`;
+    } catch {
+      return "";
+    }
+  }
+  function buildPageSnapshot(doc, rawUrl, refMap) {
+    if (refMap) refMap.clear();
+    let counter = 0;
+    const assignRef = (el) => {
+      counter += 1;
+      const ref = `e${counter}`;
+      if (refMap) refMap.set(ref, el);
+      return ref;
+    };
+    const headings = [];
+    doc.querySelectorAll("h1, h2, h3").forEach((h) => {
+      if (!isElementVisible(h)) return;
+      const txt = redactSensitiveText((h.textContent || "").replace(/\s+/g, " ").trim());
+      if (txt && headings.length < 10) headings.push(txt.slice(0, 120));
+    });
+    const stepEl = doc.querySelector('.step-title, .active-step, [aria-current="step"], h2, h1');
+    const stepHeading = stepEl?.textContent ? redactSensitiveText(stepEl.textContent.replace(/\s+/g, " ").trim()).slice(0, 120) : void 0;
+    const progressEl = doc.querySelector('.progress, .stepper, [role="progressbar"]');
+    const progressText = progressEl?.textContent ? redactSensitiveText(progressEl.textContent.replace(/\s+/g, " ").trim()).slice(0, 80) : void 0;
+    const fields = [];
+    doc.querySelectorAll("input, select, textarea").forEach((el) => {
+      if (!isElementVisible(el)) return;
+      const label = getFieldLabel(doc, el);
+      if (isSensitiveField(el, label)) return;
+      const tag = el.tagName.toLowerCase();
+      const type = (el.getAttribute("type") || (tag === "select" ? "select" : tag)).toLowerCase();
+      const ref = assignRef(el);
+      const err = getFieldError(el);
+      fields.push({
+        ref,
+        label: redactSensitiveText(label).slice(0, 100) || type,
+        type,
+        required: el.hasAttribute("required") || el.getAttribute("aria-required") === "true",
+        filled: isFieldFilled(el),
+        ...err ? { error: err } : {}
+      });
+    });
+    const buttons = [];
+    doc.querySelectorAll('button, input[type="submit"], input[type="button"], [role="button"]').forEach((el) => {
+      if (!isElementVisible(el)) return;
+      const rawText = el.tagName.toLowerCase() === "input" ? el.value : (el.textContent || "").replace(/\s+/g, " ").trim();
+      const text = redactSensitiveText(rawText).slice(0, 70);
+      if (!text) return;
+      if (buttons.length >= 25) return;
+      const ref = assignRef(el);
+      buttons.push({ ref, text });
+    });
+    const links = [];
+    doc.querySelectorAll("a[href]").forEach((el) => {
+      if (!isElementVisible(el)) return;
+      const text = redactSensitiveText((el.textContent || "").replace(/\s+/g, " ").trim()).slice(0, 70);
+      if (!text) return;
+      if (links.length >= 15) return;
+      const ref = assignRef(el);
+      links.push({ ref, text });
+    });
+    const messages = [];
+    doc.querySelectorAll('[role="alert"], .alert, .error, .warning, .info, .help-text, .form-text').forEach((el) => {
+      if (!isElementVisible(el)) return;
+      const text = redactSensitiveText((el.textContent || "").replace(/\s+/g, " ").trim()).slice(0, 160);
+      if (text && !messages.includes(text) && messages.length < 15) {
+        messages.push(text);
+      }
+    });
+    const snapshot = {
+      url: sanitizeUrl(rawUrl),
+      title: redactSensitiveText(doc.title || "").slice(0, 140),
+      ...stepHeading ? { stepHeading } : {},
+      ...progressText ? { progressText } : {},
+      headings,
+      fields,
+      buttons,
+      links,
+      messages
+    };
+    while (JSON.stringify(snapshot).length > MAX_SNAPSHOT_BYTES) {
+      if (snapshot.links.length > 0) {
+        snapshot.links.pop();
+      } else if (snapshot.messages.length > 0) {
+        snapshot.messages.pop();
+      } else if (snapshot.headings.length > 1) {
+        snapshot.headings.pop();
+      } else if (snapshot.buttons.length > 5) {
+        snapshot.buttons.pop();
+      } else if (snapshot.fields.length > 5) {
+        snapshot.fields.pop();
+      } else {
+        break;
+      }
+    }
+    return snapshot;
+  }
+  function resolveSnapshotRefElement(ref, refMap) {
+    if (!/^e\d{1,4}$/.test(ref)) return null;
+    const el = refMap.get(ref);
+    if (!el || !el.isConnected) return null;
+    return el;
+  }
+
   // src/content/runner.ts
+  var snapshotRefMap = /* @__PURE__ */ new Map();
   var fieldMap = null;
   var SESSION_PROGRESS_KEY = "dishari_runner_progress";
   var INACTIVITY_TIMEOUT_MS = 20 * 60 * 1e3;
@@ -5398,7 +5584,7 @@
       patch
     });
   }
-  function isElementVisible(el) {
+  function isElementVisible2(el) {
     if (!(el instanceof HTMLElement)) return false;
     const style = window.getComputedStyle(el);
     if (style.display === "none" || style.visibility === "hidden") return false;
@@ -5407,7 +5593,7 @@
   function isStepActive(step) {
     const sel = getSelectorForEnv(step.detect.selector, step.detect.liveSelector);
     if (!isTodoSelector(sel)) {
-      return isElementVisible(document.querySelector(sel));
+      return isElementVisible2(document.querySelector(sel));
     }
     if (activeEnv === "live") {
       const bodyText = document.body?.innerText || "";
@@ -5481,10 +5667,10 @@
       const iframeOrImg = document.querySelector(
         'iframe[src*="recaptcha" i], iframe[src*="hcaptcha" i], img[src*="captcha" i]'
       );
-      if (isElementVisible(iframeOrImg)) return 'iframe[src*="captcha" i], img[src*="captcha" i]';
+      if (isElementVisible2(iframeOrImg)) return 'iframe[src*="captcha" i], img[src*="captcha" i]';
       const inputs = Array.from(document.querySelectorAll("input"));
       for (const inp of inputs) {
-        if (!isElementVisible(inp)) continue;
+        if (!isElementVisible2(inp)) continue;
         const meta = `${inp.name} ${inp.id} ${inp.placeholder}`.toLowerCase();
         if (meta.includes("captcha") || meta.includes("\u0995\u09CD\u09AF\u09BE\u09AA\u099A\u09BE")) {
           return inp.id ? `#${inp.id}` : "input";
@@ -5494,7 +5680,7 @@
     if (type === "otp") {
       const inputs = Array.from(document.querySelectorAll("input"));
       for (const inp of inputs) {
-        if (!isElementVisible(inp)) continue;
+        if (!isElementVisible2(inp)) continue;
         const meta = `${inp.name} ${inp.id} ${inp.placeholder}`.toLowerCase();
         if (meta.includes("otp") || meta.includes("\u0993\u099F\u09BF\u09AA\u09BF") || meta.includes("verification code")) {
           return inp.id ? `#${inp.id}` : "input";
@@ -5515,14 +5701,14 @@
     if (cp) {
       if (activeEnv === "live") {
         const liveSel = cp.detect.liveSelector;
-        if (liveSel && !isTodoSelector(liveSel) && isElementVisible(document.querySelector(liveSel))) {
+        if (liveSel && !isTodoSelector(liveSel) && isElementVisible2(document.querySelector(liveSel))) {
           return liveSel;
         }
       } else {
-        if (cp.detect.selector && isElementVisible(document.querySelector(cp.detect.selector))) return cp.detect.selector;
+        if (cp.detect.selector && isElementVisible2(document.querySelector(cp.detect.selector))) return cp.detect.selector;
         if (cp.detect.selectors) {
           for (const s of cp.detect.selectors) {
-            if (isElementVisible(document.querySelector(s))) return s;
+            if (isElementVisible2(document.querySelector(s))) return s;
           }
         }
       }
@@ -5584,7 +5770,7 @@
     for (const sel of selectors) {
       const els = Array.from(document.querySelectorAll(sel));
       for (const el of els) {
-        if (!isElementVisible(el)) continue;
+        if (!isElementVisible2(el)) continue;
         const text = (el.textContent || el.getAttribute("aria-label") || "").trim();
         if (text && !msgs.includes(text)) {
           msgs.push(text);
@@ -5714,7 +5900,7 @@
           const successSel = getSelectorForEnv(fieldMap.success.detectSelector, fieldMap.success.liveDetectSelector);
           if (!isTodoSelector(successSel)) {
             const successEl = document.querySelector(successSel);
-            if (successEl && isElementVisible(successEl)) {
+            if (successEl && isElementVisible2(successEl)) {
               const text = successEl.textContent || document.body.innerText;
               const match = new RegExp(fieldMap.success.trackingRegex).exec(text);
               const trackingNumber = match ? match[0] : "SAVED";
@@ -5758,7 +5944,7 @@
             continue;
           }
           const hasPasswordInput = Array.from(document.querySelectorAll('input[type="password"]')).some(
-            (el) => isElementVisible(el)
+            (el) => isElementVisible2(el)
           );
           const bodyTextNow = document.body?.innerText || "";
           const isLoginScreen = Boolean(isCheckpointVisible("login")) || hasPasswordInput || window.location.pathname.toLowerCase().includes("/login");
@@ -5833,12 +6019,12 @@
               let targetEl = null;
               if (!isTodoSelector(clickSel)) {
                 const found = document.querySelector(clickSel);
-                if (found instanceof HTMLElement && isElementVisible(found)) {
+                if (found instanceof HTMLElement && isElementVisible2(found)) {
                   targetEl = found;
                 }
               }
               if (!targetEl && activeStep.clickTextIncludes) {
-                const candidates = Array.from(document.querySelectorAll("a, button")).filter((el) => isElementVisible(el));
+                const candidates = Array.from(document.querySelectorAll("a, button")).filter((el) => isElementVisible2(el));
                 const matchEl = candidates.find(
                   (el) => (el.textContent || "").includes(activeStep.clickTextIncludes)
                 );
@@ -5887,7 +6073,7 @@
               const valueToFill = choices[field.from] ?? plan.values[field.from];
               if (activeEnv === "live" && isTodoSelector(selector)) {
                 const allControls = Array.from(document.querySelectorAll("input, select, textarea")).filter(
-                  (el) => isElementVisible(el)
+                  (el) => isElementVisible2(el)
                 );
                 let matchedAny = false;
                 for (const ctrl of allControls) {
@@ -5937,7 +6123,7 @@
               const canAnimate = currentState?.demoSpeed !== false && !prefersReducedMotion() && animatedMsUsed < 25e3 && !isTodoSelector(selector);
               if (canAnimate) {
                 const targetEl = document.querySelector(selector);
-                if (targetEl instanceof HTMLElement && isElementVisible(targetEl)) {
+                if (targetEl instanceof HTMLElement && isElementVisible2(targetEl)) {
                   const animStart = Date.now();
                   await glideCursorTo(targetEl, field.labelBn, false);
                   if ((field.type === "text" || field.type === "textarea") && (targetEl instanceof HTMLInputElement || targetEl instanceof HTMLTextAreaElement) && typeof valueToFill === "string" && valueToFill.length > 0 && valueToFill.length <= 30 && !targetEl.readOnly) {
@@ -6204,10 +6390,83 @@
       isRunnerActive = false;
     }
   }
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.type === "RUN_ON_CURRENT_TAB") {
       runAutofill().catch(() => {
       });
+    } else if (msg.type === "CAPTURE_PAGE_SNAPSHOT") {
+      const snapshot = buildPageSnapshot(document, window.location.href, snapshotRefMap);
+      sendResponse({ ok: true, snapshot });
+      return true;
+    } else if (msg.type === "HIGHLIGHT_REF") {
+      const target = resolveSnapshotRefElement(msg.ref, snapshotRefMap);
+      if (!target || !(target instanceof HTMLElement)) {
+        sendResponse({ ok: false, error: "Unknown element ref" });
+        return true;
+      }
+      clearHighlights();
+      target.dataset.dishariPrevOutline = target.style.outline;
+      target.dataset.dishariPrevShadow = target.style.boxShadow;
+      target.style.outline = "3px solid #C8102E";
+      target.style.boxShadow = "0 0 0 4px rgba(200,16,46,0.22)";
+      highlightedElements.push(target);
+      try {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch {
+        target.scrollIntoView();
+      }
+      glideCursorTo(target, "\u098F\u0996\u09BE\u09A8\u09C7 \u09A6\u09C7\u0996\u09C1\u09A8", prefersReducedMotion()).catch(() => {
+      });
+      sendResponse({ ok: true });
+      return true;
+    } else if (msg.type === "FILL_BOARD_RESULT_FORM") {
+      try {
+        const { examType, examYear, board, roll, registration } = msg.fields;
+        const setVal = (selectors, val) => {
+          if (!val) return;
+          for (const sel of selectors) {
+            const el = document.querySelector(sel);
+            if (!el) continue;
+            if (el.tagName.toLowerCase() === "select") {
+              const selEl = el;
+              const lower = val.trim().toLowerCase();
+              const opt = Array.from(selEl.options).find(
+                (o) => o.value.toLowerCase() === lower || o.text.trim().toLowerCase().includes(lower)
+              );
+              if (opt) {
+                selEl.value = opt.value;
+                selEl.dispatchEvent(new Event("change", { bubbles: true }));
+              }
+            } else {
+              el.value = val;
+              el.dispatchEvent(new Event("input", { bubbles: true }));
+              el.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            break;
+          }
+        };
+        setVal(["#exam", 'select[name="exam"]'], examType);
+        setVal(["#year", 'select[name="year"]'], examYear);
+        setVal(["#board", 'select[name="board"]'], board);
+        setVal(["#roll", 'input[name="roll"]'], roll);
+        setVal(["#reg", 'input[name="reg"]'], registration);
+        clearHighlights();
+        const captchaEl = document.querySelector('#value_s, input[name="value_s"], input[name*="captcha" i]');
+        if (captchaEl) {
+          captchaEl.dataset.dishariPrevOutline = captchaEl.style.outline;
+          captchaEl.dataset.dishariPrevShadow = captchaEl.style.boxShadow;
+          captchaEl.style.outline = "3px solid #C8102E";
+          captchaEl.style.boxShadow = "0 0 0 4px rgba(200,16,46,0.22)";
+          highlightedElements.push(captchaEl);
+          captchaEl.focus();
+          glideCursorTo(captchaEl, "\u0995\u09CD\u09AF\u09BE\u09AA\u099A\u09BE \u09B2\u09BF\u0996\u09C1\u09A8", prefersReducedMotion()).catch(() => {
+          });
+        }
+        sendResponse({ ok: true });
+      } catch {
+        sendResponse({ ok: false, error: "Failed to fill board result form" });
+      }
+      return true;
     } else if (msg.type === "HIGHLIGHT_FIELD" && msg.selector) {
       clearHighlights();
       highlightElement(msg.selector, "#C8102E");
@@ -6221,6 +6480,21 @@
       resolver({ type: "choice", fieldFrom: msg.fieldFrom, choice: msg.choice });
     }
   });
+  function checkBoardResultPage() {
+    if (!window.location.hostname.includes("educationboardresults.gov.bd")) return;
+    const bodyText = document.body?.innerText || "";
+    if (/GPA|Grade Sheet|Subject Wise Grade/i.test(bodyText) && document.querySelector("table")) {
+      chrome.runtime.sendMessage({
+        type: "BOARD_RESULT_DETECTED",
+        html: document.documentElement.outerHTML,
+        url: window.location.href
+      }).catch(() => {
+      });
+    }
+  }
+  if (typeof window !== "undefined") {
+    checkBoardResultPage();
+  }
   chrome.runtime.sendMessage(
     { type: "RUNNER_READY", url: window.location.href, embedded: isEmbedded },
     () => {

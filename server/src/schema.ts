@@ -37,6 +37,7 @@ export async function initDatabase() {
       ALTER TABLE services ADD COLUMN IF NOT EXISTS automation VARCHAR(20) NOT NULL DEFAULT 'guide';
       ALTER TABLE services ADD COLUMN IF NOT EXISTS embed_policy VARCHAR(20) NOT NULL DEFAULT 'embed_ok';
       ALTER TABLE services ADD COLUMN IF NOT EXISTS last_verified VARCHAR(50);
+      ALTER TABLE services ADD COLUMN IF NOT EXISTS pin_order INT NOT NULL DEFAULT 100;
 
       CREATE INDEX IF NOT EXISTS idx_services_slug ON services(slug);
       CREATE INDEX IF NOT EXISTS idx_services_category ON services(category);
@@ -93,6 +94,18 @@ export async function initDatabase() {
 
       CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
       CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+
+      CREATE TABLE IF NOT EXISTS extension_tokens (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        token_hash VARCHAR(64) UNIQUE NOT NULL,
+        expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        revoked_at TIMESTAMP WITH TIME ZONE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_extension_tokens_user_id ON extension_tokens(user_id);
+      CREATE INDEX IF NOT EXISTS idx_extension_tokens_expires_at ON extension_tokens(expires_at);
 
       CREATE TABLE IF NOT EXISTS password_reset_tokens (
         id SERIAL PRIMARY KEY,
@@ -254,6 +267,7 @@ export async function initDatabase() {
 
     // Clean up expired sessions and reset tokens on startup
     await client.query(`DELETE FROM sessions WHERE expires_at < CURRENT_TIMESTAMP`)
+    await client.query(`DELETE FROM extension_tokens WHERE expires_at < CURRENT_TIMESTAMP OR revoked_at IS NOT NULL`)
     await client.query(`DELETE FROM result_sessions WHERE expires_at < CURRENT_TIMESTAMP`)
     await client.query(
       `DELETE FROM password_reset_tokens WHERE expires_at < CURRENT_TIMESTAMP OR used_at IS NOT NULL`

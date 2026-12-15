@@ -5,6 +5,7 @@ import type { DbQueryable } from './migration.js'
 export const SESSION_COOKIE_NAME = 'dishari_session'
 export const CSRF_COOKIE_NAME = 'dishari_csrf'
 export const DEFAULT_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60 // 7 days
+export const EXTENSION_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60 // max 7 days
 export const ADMIN_SESSION_TTL_SECONDS = 2 * 60 * 60 // 2 hours
 
 export type UserRole = 'citizen' | 'admin'
@@ -145,6 +146,121 @@ export async function revokeAllUserSessions(db: DbQueryable, userId: number): Pr
   )
 }
 
+export async function createExtensionToken(
+  db: DbQueryable,
+  userId: number,
+  ttlSeconds: number = EXTENSION_TOKEN_TTL_SECONDS
+): Promise<{ rawToken: string; expiresAt: string }> {
+  const cappedTtl = Math.min(Math.max(60, Math.floor(ttlSeconds)), EXTENSION_TOKEN_TTL_SECONDS)
+  const rawToken = `dsh_ext_${crypto.randomBytes(32).toString('base64url')}`
+  const tokenHash = hashSessionToken(rawToken)
+  const expiresAt = new Date(Date.now() + cappedTtl * 1000).toISOString()
+
+  await db.query(
+    `INSERT INTO extension_tokens (user_id, token_hash, expires_at)
+     VALUES ($1, $2, $3)`,
+    [userId, tokenHash, expiresAt]
+  )
+
+  return { rawToken, expiresAt }
+}
+
+export async function verifyExtensionToken(
+  db: DbQueryable,
+  rawToken: string
+): Promise<AuthContext | null> {
+  if (!rawToken || rawToken.length < 16) return null
+  const tokenHash = hashSessionToken(rawToken)
+
+  const res = await db.query(
+    `SELECT t.id AS token_id,
+            t.user_id,
+            t.expires_at,
+            t.revoked_at,
+            u.full_name,
+            u.phone,
+            u.email,
+            u.citizen_id,
+            u.role AS user_role
+     FROM extension_tokens t
+     INNER JOIN users u ON u.id = t.user_id
+     WHERE t.token_hash = $1`,
+    [tokenHash]
+  )
+
+  if (res.rows.length === 0) return null
+  const row = res.rows[0]
+  if (row.revoked_at) return null
+  if (!row.expires_at || new Date(row.expires_at).getTime() <= Date.now()) {
+    return null
+  }
+
+  const effectiveRole: UserRole = row.user_role === 'admin' ? 'admin' : 'citizen'
+  return {
+    sessionId: Number(row.token_id),
+    userId: Number(row.user_id),
+    role: effectiveRole,
+    csrfToken: '',
+    expiresAt: new Date(row.expires_at).toISOString(),
+    user: {
+      id: Number(row.user_id),
+      full_name: row.full_name ?? 'Citizen',
+      phone: row.phone ?? '',
+      email: row.email ?? null,
+      citizen_id: row.citizen_id ?? '',
+      role: effectiveRole,
+    },
+  }
+}
+
+export async function revokeExtensionToken(db: DbQueryable, rawToken: string): Promise<boolean> {
+  if (!rawToken) return false
+  const tokenHash = hashSessionToken(rawToken)
+  const res = await db.query(
+    `UPDATE extension_tokens
+     SET revoked_at = CURRENT_TIMESTAMP
+     WHERE token_hash = $1 AND revoked_at IS NULL`,
+    [tokenHash]
+  )
+  return (res.rowCount ?? 0) > 0
+}
+
+export function extractBearerToken(req: Request): string | null {
+  const authHeader = req.headers.authorization
+  if (typeof authHeader !== 'string') return null
+  const match = authHeader.match(/^Bearer\s+(.+)$/i)
+  return match && match[1].trim().length > 0 ? match[1].trim() : null
+}
+
+export async function resolveAuthenticatedUserId(
+  req: Request,
+  db: DbQueryable
+): Promise<number | null> {
+  if (req.auth?.userId) {
+    return req.auth.userId
+  }
+
+  const cookieToken = req.cookies?.[SESSION_COOKIE_NAME]
+  if (typeof cookieToken === 'string' && cookieToken.length > 0) {
+    const ctx = await verifySession(db, cookieToken)
+    if (ctx) {
+      req.auth = ctx
+      return ctx.userId
+    }
+  }
+
+  const bearerToken = extractBearerToken(req)
+  if (bearerToken) {
+    const ctx = await verifyExtensionToken(db, bearerToken)
+    if (ctx) {
+      req.auth = ctx
+      return ctx.userId
+    }
+  }
+
+  return null
+}
+
 export function setSessionCookies(
   res: Response,
   rawToken: string,
@@ -194,13 +310,7 @@ export function createSessionMiddleware(db: DbQueryable): {
 } {
   const attachSession: RequestHandler = async (req: Request, _res: Response, next: NextFunction) => {
     try {
-      const rawToken = req.cookies?.[SESSION_COOKIE_NAME]
-      if (typeof rawToken === 'string' && rawToken.length > 0) {
-        const ctx = await verifySession(db, rawToken)
-        if (ctx) {
-          req.auth = ctx
-        }
-      }
+      await resolveAuthenticatedUserId(req, db)
       next()
     } catch (err) {
       next(err)

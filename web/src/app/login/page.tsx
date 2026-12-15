@@ -30,10 +30,12 @@ import { useLanguage } from '@/lib/language-context'
 import { t } from '@/lib/translations'
 import {
   loginUser,
+  requestExtensionToken,
   scanDocumentOCR,
   uploadDocument,
   type UserProfile
 } from '@/lib/api'
+import { sendAuthHandoffToExtension } from '@/lib/extension-bridge'
 import { WIN10_INDICATOR_SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
@@ -121,7 +123,19 @@ export default function LoginPage() {
       localStorage.setItem('dishari_logged_in', 'true')
       window.dispatchEvent(new Event('dishari_auth_change'))
 
-      router.push('/dashboard')
+      const extIssued = await requestExtensionToken()
+      if (extIssued) {
+        await sendAuthHandoffToExtension({
+          token: extIssued.token,
+          expiresAt: extIssued.expiresAt,
+          user: extIssued.user,
+        })
+      }
+
+      const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+      const returnTo = params?.get('returnTo') || ''
+      const safeReturnTo = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/dashboard'
+      router.push(safeReturnTo)
     } catch {
       setError(isBn ? 'নেটওয়ার্ক সমস্যা হয়েছে' : 'Network error occurred')
       setLoading(false)

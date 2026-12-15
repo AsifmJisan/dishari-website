@@ -3,6 +3,59 @@ import { initDatabase } from './schema.js'
 
 export const officialServicesData = [
   {
+    slug: 'ssc-hsc-marksheet',
+    pin_order: 1,
+    name_bn: 'এসএসসি ও এইচএসসি মার্কশিট / ফলাফল',
+    name_en: 'SSC & HSC Marksheet / Result',
+    category: 'education',
+    department_bn: 'মাধ্যমিক ও উচ্চ মাধ্যমিক শিক্ষা বোর্ড (শিক্ষা মন্ত্রণালয়)',
+    department_en: 'Board of Intermediate and Secondary Education',
+    submission_type: 'online',
+    fee: 'বিনামূল্যে',
+    fee_note_bn: 'সরকারি শিক্ষা বোর্ড ফলাফল পোর্টালে সম্পূর্ণ বিনামূল্যে ফলাফল ও মার্কশিট দেখা যায়',
+    processing_time_bn: 'তাৎক্ষণিক',
+    official_url: 'https://www.educationboardresults.gov.bd',
+    apply_location_bn: 'educationboardresults.gov.bd পোর্টালে রোল, রেজিস্ট্রেশন ও বোর্ড দিয়ে তাৎক্ষণিক ফলাফল',
+    automation: 'full',
+    embed_policy: 'tab_only',
+    required_docs: [
+      {
+        name_bn: 'এসএসসি বা এইচএসসি প্রবেশপত্র (Admit Card)',
+        name_en: 'SSC or HSC Admit Card',
+        copy_type: 'original',
+        note_bn: 'রোল নম্বর, রেজিস্ট্রেশন নম্বর, পরীক্ষার বছর ও বোর্ডের নামের জন্য প্রবেশপত্র প্রয়োজন'
+      }
+    ],
+    steps: [
+      {
+        step: 1,
+        title_bn: 'পরীক্ষা (SSC/HSC), বছর ও বোর্ড নির্বাচন',
+        description_bn: 'educationboardresults.gov.bd পোর্টালে আপনার পরীক্ষার ধরন, পাসের বছর এবং শিক্ষা বোর্ড নির্বাচন করুন।',
+        url: 'https://www.educationboardresults.gov.bd'
+      },
+      {
+        step: 2,
+        title_bn: 'রোল ও রেজিস্ট্রেশন নম্বর প্রদান',
+        description_bn: 'প্রবেশপত্র অনুযায়ী সঠিক রোল নম্বর ও রেজিস্ট্রেশন নম্বর লিখুন। লকারে অ্যাডমিট কার্ড থাকলে দিশারী স্বয়ংক্রিয়ভাবে পূরণ করবে।',
+        url: 'https://www.educationboardresults.gov.bd'
+      },
+      {
+        step: 3,
+        title_bn: 'নিরাপত্তা ক্যাপচা সমাধান ও ফলাফল গ্রহণ',
+        description_bn: 'পোর্টালে প্রদর্শিত ক্যাপচা (যোগ/বিয়োগ) নিজে সমাধান করে সাবমিট করুন এবং মার্কশিট লকারে সংরক্ষণ বা প্রিন্ট করুন।',
+        url: 'https://www.educationboardresults.gov.bd'
+      }
+    ],
+    important_notes_bn: [
+      'দিশারী কখনোই ক্যাপচা সমাধান করে না; নিরাপত্তার জন্য ক্যাপচা আপনাকেই লিখতে হবে।',
+      'ফলাফল পাওয়ার পর তা ডকুমেন্ট লকারে সংরক্ষণ বা প্রিন্ট করে রাখতে পারবেন।'
+    ],
+    common_mistakes_bn: [
+      'ভুল বোর্ড বা পাসের বছর নির্বাচন করা।',
+      'রোল নম্বরের জায়গায় রেজিস্ট্রেশন নম্বর লিখে ফেলা।'
+    ]
+  },
+  {
     slug: 'passport',
     name_bn: 'পাসপোর্ট আবেদন',
     name_en: 'Passport Application',
@@ -2394,9 +2447,9 @@ export async function seedDatabase() {
           slug, name_bn, name_en, category, department_bn, department_en,
           submission_type, fee, fee_note_bn, processing_time_bn, official_url,
           apply_location_bn, required_docs, steps, important_notes_bn, common_mistakes_bn,
-          automation, embed_policy, last_verified
+          automation, embed_policy, last_verified, pin_order
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
         )
         ON CONFLICT (slug) DO UPDATE SET
           name_bn = EXCLUDED.name_bn,
@@ -2416,7 +2469,8 @@ export async function seedDatabase() {
           common_mistakes_bn = EXCLUDED.common_mistakes_bn,
           automation = EXCLUDED.automation,
           embed_policy = EXCLUDED.embed_policy,
-          last_verified = EXCLUDED.last_verified;
+          last_verified = EXCLUDED.last_verified,
+          pin_order = EXCLUDED.pin_order;
       `, [
         service.slug,
         service.name_bn,
@@ -2437,6 +2491,7 @@ export async function seedDatabase() {
         service.automation || 'guide',
         service.embed_policy || 'embed_ok',
         service.last_verified || null,
+        typeof service.pin_order === 'number' ? service.pin_order : 100,
       ])
     }
     console.log(`✅ Successfully seeded ${officialServicesData.length} government services into database!`)

@@ -6,7 +6,10 @@ import { narrateEvent, type NarrationEvent } from '../lib/narration'
 import { isForbiddenElement, safeClick, wasRecentExtensionClick } from '../lib/safeClick'
 import { removeOverlay, updateOverlay } from './overlay'
 import { glideCursorTo, prefersReducedMotion, removeAiCursor, typeDemoText } from './aiCursor'
+import { buildPageSnapshot, resolveSnapshotRefElement } from './snapshot'
 import type { FieldResultEntry, FillPlan, RunState, RuntimeMessage } from '../types/messages'
+
+const snapshotRefMap = new Map<string, Element>()
 
 let fieldMap: FormFieldMap | null = null
 const SESSION_PROGRESS_KEY = 'dishari_runner_progress'
@@ -1006,9 +1009,83 @@ async function runAutofill() {
   }
 }
 
-chrome.runtime.onMessage.addListener((msg: RuntimeMessage) => {
+chrome.runtime.onMessage.addListener((msg: RuntimeMessage, _sender, sendResponse) => {
   if (msg.type === 'RUN_ON_CURRENT_TAB') {
     runAutofill().catch(() => {})
+  } else if (msg.type === 'CAPTURE_PAGE_SNAPSHOT') {
+    const snapshot = buildPageSnapshot(document, window.location.href, snapshotRefMap)
+    sendResponse({ ok: true, snapshot })
+    return true
+  } else if (msg.type === 'HIGHLIGHT_REF') {
+    const target = resolveSnapshotRefElement(msg.ref, snapshotRefMap)
+    if (!target || !(target instanceof HTMLElement)) {
+      sendResponse({ ok: false, error: 'Unknown element ref' })
+      return true
+    }
+    clearHighlights()
+    target.dataset.dishariPrevOutline = target.style.outline
+    target.dataset.dishariPrevShadow = target.style.boxShadow
+    target.style.outline = '3px solid #C8102E'
+    target.style.boxShadow = '0 0 0 4px rgba(200,16,46,0.22)'
+    highlightedElements.push(target)
+    try {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    } catch {
+      target.scrollIntoView()
+    }
+    glideCursorTo(target, 'এখানে দেখুন', prefersReducedMotion()).catch(() => {})
+    sendResponse({ ok: true })
+    return true
+  } else if (msg.type === 'FILL_BOARD_RESULT_FORM') {
+    try {
+      const { examType, examYear, board, roll, registration } = msg.fields
+      const setVal = (selectors: string[], val: string) => {
+        if (!val) return
+        for (const sel of selectors) {
+          const el = document.querySelector(sel) as HTMLInputElement | HTMLSelectElement | null
+          if (!el) continue
+          if (el.tagName.toLowerCase() === 'select') {
+            const selEl = el as HTMLSelectElement
+            const lower = val.trim().toLowerCase()
+            const opt = Array.from(selEl.options).find(
+              (o) => o.value.toLowerCase() === lower || o.text.trim().toLowerCase().includes(lower)
+            )
+            if (opt) {
+              selEl.value = opt.value
+              selEl.dispatchEvent(new Event('change', { bubbles: true }))
+            }
+          } else {
+            el.value = val
+            el.dispatchEvent(new Event('input', { bubbles: true }))
+            el.dispatchEvent(new Event('change', { bubbles: true }))
+          }
+          break
+        }
+      }
+
+      setVal(['#exam', 'select[name="exam"]'], examType)
+      setVal(['#year', 'select[name="year"]'], examYear)
+      setVal(['#board', 'select[name="board"]'], board)
+      setVal(['#roll', 'input[name="roll"]'], roll)
+      setVal(['#reg', 'input[name="reg"]'], registration)
+
+      // Pause and highlight the CAPTCHA field — never solve or submit
+      clearHighlights()
+      const captchaEl = document.querySelector('#value_s, input[name="value_s"], input[name*="captcha" i]') as HTMLElement | null
+      if (captchaEl) {
+        captchaEl.dataset.dishariPrevOutline = captchaEl.style.outline
+        captchaEl.dataset.dishariPrevShadow = captchaEl.style.boxShadow
+        captchaEl.style.outline = '3px solid #C8102E'
+        captchaEl.style.boxShadow = '0 0 0 4px rgba(200,16,46,0.22)'
+        highlightedElements.push(captchaEl)
+        captchaEl.focus()
+        glideCursorTo(captchaEl, 'ক্যাপচা লিখুন', prefersReducedMotion()).catch(() => {})
+      }
+      sendResponse({ ok: true })
+    } catch {
+      sendResponse({ ok: false, error: 'Failed to fill board result form' })
+    }
+    return true
   } else if (msg.type === 'HIGHLIGHT_FIELD' && msg.selector) {
     clearHighlights()
     highlightElement(msg.selector, '#C8102E')
@@ -1022,6 +1099,24 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage) => {
     resolver({ type: 'choice', fieldFrom: msg.fieldFrom, choice: msg.choice })
   }
 })
+
+function checkBoardResultPage() {
+  if (!window.location.hostname.includes('educationboardresults.gov.bd')) return
+  const bodyText = document.body?.innerText || ''
+  if (/GPA|Grade Sheet|Subject Wise Grade/i.test(bodyText) && document.querySelector('table')) {
+    chrome.runtime
+      .sendMessage({
+        type: 'BOARD_RESULT_DETECTED',
+        html: document.documentElement.outerHTML,
+        url: window.location.href,
+      } satisfies RuntimeMessage)
+      .catch(() => {})
+  }
+}
+
+if (typeof window !== 'undefined') {
+  checkBoardResultPage()
+}
 
 chrome.runtime.sendMessage(
   { type: 'RUNNER_READY', url: window.location.href, embedded: isEmbedded } satisfies RuntimeMessage,

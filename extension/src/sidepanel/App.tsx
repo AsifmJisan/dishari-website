@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatNumber } from '../lib/format'
-import type { DumpedFieldInfo, RunState, RuntimeMessage } from '../types/messages'
+import type { DumpedFieldInfo, ExtensionAuthState, RunState, RuntimeMessage } from '../types/messages'
 import { selectPanelView } from './state'
 import { safeClick } from '../lib/safeClick'
+import { SignInGate } from './SignInGate'
+import { AiGuidePanel } from './AiGuidePanel'
+import { MarksheetPanel } from './MarksheetPanel'
+import { LockerCopyCard } from './LockerCopyCard'
 import dishariMark from './assets/dishari_mark.svg'
 import mascotHead from './assets/jonobondhu_head.svg'
 
@@ -65,7 +69,16 @@ function getPreviewState(): RunState | null {
 }
 
 export default function App() {
-  const [state, setState] = useState<RunState | null>(() => getPreviewState())
+  const previewState = getPreviewState()
+  const [auth, setAuth] = useState<ExtensionAuthState>(() => ({
+    authenticated: Boolean(previewState),
+    user: previewState ? { id: 1, full_name: 'Preview' } : null,
+    apiBaseUrl: 'http://localhost:5000/api',
+  }))
+  const [guideLang, setGuideLang] = useState<'bn' | 'en'>('bn')
+  const [onMarksheetTab, setOnMarksheetTab] = useState(false)
+  const [tabServiceSlug, setTabServiceSlug] = useState<string | null>(null)
+  const [state, setState] = useState<RunState | null>(() => previewState)
   const [gearOpen, setGearOpen] = useState(false)
   const [voiceEnabled, setVoiceEnabled] = useState(false)
   const [hasBnVoice, setHasBnVoice] = useState(false)
@@ -81,6 +94,9 @@ export default function App() {
 
   useEffect(() => {
     if (typeof chrome !== 'undefined' && chrome.runtime?.id) {
+      chrome.runtime.sendMessage({ type: 'GET_AUTH_STATE' } satisfies RuntimeMessage, (res) => {
+        if (res?.auth) setAuth(res.auth as ExtensionAuthState)
+      })
       chrome.runtime.sendMessage({ type: 'GET_STATE' } satisfies RuntimeMessage, (res) => {
         if (res?.state) setState(res.state as RunState)
       })
@@ -88,6 +104,8 @@ export default function App() {
       const listener = (msg: RuntimeMessage) => {
         if (msg.type === 'STATE_UPDATED') {
           setState(msg.state)
+        } else if (msg.type === 'AUTH_STATE_UPDATED') {
+          setAuth(msg.auth)
         }
       }
       chrome.runtime.onMessage.addListener(listener)
@@ -96,6 +114,19 @@ export default function App() {
         chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
           const url = tabs?.[0]?.url || ''
           setOnSupportedFormTab(url.includes('bdris.gov.bd') || url.includes('/mock/bdris'))
+          setOnMarksheetTab(url.includes('educationboardresults.gov.bd'))
+          if (url.includes('epassport.gov.bd')) setTabServiceSlug('passport')
+          else if (url.includes('bdris.gov.bd')) setTabServiceSlug('birth-registration')
+          else if (url.includes('nidw.gov.bd')) setTabServiceSlug('nid-correction')
+          else if (url.includes('educationboardresults.gov.bd')) setTabServiceSlug('ssc-hsc-marksheet')
+          else if (url.includes('pcc.police.gov.bd')) setTabServiceSlug('police-clearance')
+          else if (url.includes('incometax.gov.bd')) setTabServiceSlug('tin-certificate')
+          else if (url.includes('etaxnbr.gov.bd')) setTabServiceSlug('tax-return')
+          else if (url.includes('bsp.brta.gov.bd')) setTabServiceSlug('driving-license')
+          else if (url.includes('mutation.land.gov.bd')) setTabServiceSlug('land-mutation')
+          else if (url.includes('eporcha.gov.bd')) setTabServiceSlug('land-khatian')
+          else if (url.includes('ldtax.gov.bd')) setTabServiceSlug('land-tax')
+          else setTabServiceSlug(null)
         })
       }
       checkActiveTab()
@@ -264,25 +295,61 @@ export default function App() {
     await copyText('diag', JSON.stringify(payload, null, 2))
   }
 
+  const handleSignOut = () => {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.id) {
+      chrome.runtime.sendMessage({ type: 'SIGN_OUT' } satisfies RuntimeMessage, () => {
+        setAuth((prev) => ({ ...prev, authenticated: false, user: null }))
+      })
+    } else {
+      setAuth((prev) => ({ ...prev, authenticated: false, user: null }))
+    }
+  }
+
+  if (!auth.authenticated) {
+    return (
+      <SignInGate
+        apiBaseUrl={auth.apiBaseUrl}
+        onSignedIn={({ token, expiresAt, user }) => {
+          if (typeof chrome !== 'undefined' && chrome.runtime?.id) {
+            chrome.runtime.sendMessage(
+              { type: 'AUTH_HANDOFF', token, expiresAt, user, apiBaseUrl: auth.apiBaseUrl } satisfies RuntimeMessage,
+              (res) => {
+                if (res?.auth) setAuth(res.auth as ExtensionAuthState)
+                else setAuth({ authenticated: true, user, apiBaseUrl: auth.apiBaseUrl })
+              }
+            )
+          } else {
+            setAuth({ authenticated: true, user, apiBaseUrl: auth.apiBaseUrl })
+          }
+        }}
+      />
+    )
+  }
+
   return (
     <div className="panel-shell">
       <header className="panel-header">
         <div className="panel-brand">
           <img src={dishariMark} alt="দিশারী" className="panel-brand-logo" />
-          <h1 className="panel-brand-title">দিশারী অটো-ফিল</h1>
+          <h1 className="panel-brand-title">দিশারী সহকারী</h1>
         </div>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="সেটিংস"
-          aria-expanded={gearOpen}
-          onClick={() => setGearOpen((prev) => !prev)}
-        >
+        <div className="header-actions">
+          <button type="button" onClick={handleSignOut} className="btn-signout">
+            সাইন আউট
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="সেটিংস"
+            aria-expanded={gearOpen}
+            onClick={() => setGearOpen((prev) => !prev)}
+          >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
         </button>
+        </div>
 
         {gearOpen && (
           <div className="gear-popover" role="dialog" aria-label="সেটিংস মেনু">
@@ -334,6 +401,22 @@ export default function App() {
       </header>
 
       <main className="panel-main">
+        {(state?.serviceSlug === 'ssc-hsc-marksheet' || onMarksheetTab) && (
+          <MarksheetPanel lang={guideLang} onSessionExpired={handleSignOut} />
+        )}
+        <LockerCopyCard
+          serviceSlug={state?.serviceSlug ?? tabServiceSlug}
+          lang={guideLang}
+          onSessionExpired={handleSignOut}
+        />
+        <AiGuidePanel
+          serviceSlug={state?.serviceSlug ?? tabServiceSlug}
+          lang={guideLang}
+          onToggleLang={() => setGuideLang((l) => (l === 'bn' ? 'en' : 'bn'))}
+          voiceEnabled={voiceEnabled}
+          hasBnVoice={hasBnVoice}
+          onSessionExpired={handleSignOut}
+        />
         {view.screen === 'idle' && (
           <>
             <section className="card">

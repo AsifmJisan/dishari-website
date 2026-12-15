@@ -73,6 +73,7 @@ export async function registerUser(data: {
   try {
     const res = await fetch(`${API_BASE}/auth/register`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     })
@@ -101,6 +102,7 @@ export async function loginUser(data: {
   try {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     })
@@ -126,7 +128,8 @@ export async function loginUser(data: {
 export async function fetchDocuments(userId?: number): Promise<CitizenDocument[]> {
   try {
     const url = userId ? `${API_BASE}/documents?userId=${userId}` : `${API_BASE}/documents`
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetch(url, { credentials: 'include', cache: 'no-store' })
+    if (res.status === 401) return []
     if (!res.ok) throw new Error(`HTTP error ${res.status}`)
     const docs: CitizenDocument[] = await res.json()
     
@@ -166,7 +169,8 @@ export async function scanDocumentOCR(payload: {
   try {
     const res = await fetch(`${API_BASE}/documents/scan-ocr`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: buildAuthHeaders(true, true),
       body: JSON.stringify(payload),
     })
     if (!res.ok) {
@@ -213,7 +217,8 @@ export async function uploadDocument(payload: {
   try {
     const res = await fetch(`${API_BASE}/documents/upload`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: buildAuthHeaders(true, true),
       body: JSON.stringify(payload),
     })
     const json = await res.json()
@@ -256,7 +261,11 @@ export async function uploadDocument(payload: {
 
 export async function deleteDocument(id: number): Promise<{ success: boolean; error?: string }> {
   try {
-    const res = await fetch(`${API_BASE}/documents/${id}`, { method: 'DELETE' })
+    const res = await fetch(`${API_BASE}/documents/${id}`, {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: buildAuthHeaders(false, true),
+    })
     if (!res.ok) {
       const json = await res.json()
       return { success: false, error: json.error || 'Failed to delete' }
@@ -282,7 +291,8 @@ export async function deleteDocument(id: number): Promise<{ success: boolean; er
 export async function fetchApplications(userId?: number): Promise<CitizenApplication[]> {
   try {
     const url = userId ? `${API_BASE}/applications?userId=${userId}` : `${API_BASE}/applications`
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetch(url, { credentials: 'include', cache: 'no-store' })
+    if (res.status === 401) return []
     if (!res.ok) throw new Error(`HTTP error ${res.status}`)
     const apps = await res.json()
     if (typeof window !== 'undefined') {
@@ -311,7 +321,8 @@ export async function createApplication(payload: {
   try {
     const res = await fetch(`${API_BASE}/applications`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: buildAuthHeaders(true, true),
       body: JSON.stringify(payload),
     })
     const json = await res.json()
@@ -392,14 +403,12 @@ export async function fetchFillPlan(
 ): Promise<FillPlan> {
   const hasBody =
     (overrides && Object.keys(overrides).length > 0) || (selected && selected.length > 0)
-  const url = `${API_BASE}/fill-plan/${encodeURIComponent(serviceSlug)}?userId=${userId}`
+  const url = `${API_BASE}/fill-plans/${encodeURIComponent(serviceSlug)}`
   const res = await fetch(url, {
     method: hasBody ? 'POST' : 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-user-id': String(userId),
-    },
-    body: hasBody ? JSON.stringify({ userId, overrides: overrides || {}, selected }) : undefined,
+    credentials: 'include',
+    headers: buildAuthHeaders(true, hasBody),
+    body: hasBody ? JSON.stringify({ overrides: overrides || {}, selected }) : undefined,
     cache: 'no-store',
   })
   if (!res.ok) {
@@ -419,10 +428,8 @@ export async function createFillSession(payload: {
 }): Promise<{ taskId: string; fillToken: string; expiresAt: string; applicationId: number; docketId: string }> {
   const res = await fetch(`${API_BASE}/fill-sessions`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-user-id': String(payload.userId),
-    },
+    credentials: 'include',
+    headers: buildAuthHeaders(true, true),
     body: JSON.stringify(payload),
   })
   if (!res.ok) {
@@ -434,8 +441,8 @@ export async function createFillSession(payload: {
 
 export async function fetchLockerProfile(userId: number): Promise<Record<string, string>> {
   try {
-    const res = await fetch(`${API_BASE}/locker/profile?userId=${userId}`, {
-      headers: { 'x-user-id': String(userId) },
+    const res = await fetch(`${API_BASE}/locker/profile`, {
+      credentials: 'include',
       cache: 'no-store',
     })
     if (!res.ok) return {}
@@ -452,11 +459,9 @@ export async function updateLockerProfile(
 ): Promise<{ ok: boolean; fields: Record<string, string> }> {
   const res = await fetch(`${API_BASE}/locker/profile`, {
     method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-user-id': String(userId),
-    },
-    body: JSON.stringify({ userId, fields }),
+    credentials: 'include',
+    headers: buildAuthHeaders(true, true),
+    body: JSON.stringify({ fields }),
   })
   if (!res.ok) {
     throw new Error('Failed to save profile fields')
@@ -482,6 +487,28 @@ export interface UserProfile {
   email?: string | null
   citizen_id: string
   role?: 'citizen' | 'admin'
+}
+
+export async function requestExtensionToken(): Promise<{
+  token: string
+  expiresAt: string
+  user: UserProfile
+} | null> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/extension-token`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: buildAuthHeaders(true, true),
+    })
+    if (!res.ok) return null
+    const json = await res.json()
+    if (typeof json?.token === 'string' && json?.user) {
+      return { token: json.token, expiresAt: json.expiresAt, user: json.user }
+    }
+    return null
+  } catch {
+    return null
+  }
 }
 
 function getAuthCsrfToken(): string | null {

@@ -14,13 +14,18 @@ import {
 import {
   ADMIN_SESSION_TTL_SECONDS,
   DEFAULT_SESSION_TTL_SECONDS,
+  EXTENSION_TOKEN_TTL_SECONDS,
   SESSION_COOKIE_NAME,
   clearSessionCookies,
+  createExtensionToken,
   createSession,
   createSessionMiddleware,
+  extractBearerToken,
   revokeAllUserSessions,
+  revokeExtensionToken,
   revokeSession,
   setSessionCookies,
+  verifySession,
 } from './sessions.js'
 import { createRateLimiter } from '../middleware/security.js'
 import { recordAuditEvent } from '../audit/auditLog.js'
@@ -270,6 +275,19 @@ export function createAuthRouter(
         requestId: req.requestId,
       })
 
+      const isExtensionLogin =
+        (typeof req.headers.origin === 'string' && req.headers.origin.startsWith('chrome-extension://')) ||
+        req.body?.client === 'extension'
+
+      let extensionTokenPayload: { extensionToken: string; extensionTokenExpiresAt: string } | Record<string, never> = {}
+      if (isExtensionLogin) {
+        const issued = await createExtensionToken(db, Number(user.id), EXTENSION_TOKEN_TTL_SECONDS)
+        extensionTokenPayload = {
+          extensionToken: issued.rawToken,
+          extensionTokenExpiresAt: issued.expiresAt,
+        }
+      }
+
       return res.json({
         success: true,
         user: {
@@ -281,6 +299,7 @@ export function createAuthRouter(
           role,
         },
         csrfToken: session.csrfToken,
+        ...extensionTokenPayload,
       })
     } catch {
       return res.status(500).json({ error: 'Login failed' })
@@ -480,6 +499,52 @@ export function createAuthRouter(
       return res.json({ success: true })
     } catch {
       return res.status(500).json({ error: 'Password reset failed' })
+    }
+  })
+
+  // Issue a short-lived, revocable extension Bearer token (requires valid cookie session + CSRF)
+  router.post('/extension-token', async (req, res) => {
+    try {
+      const cookieToken = req.cookies?.[SESSION_COOKIE_NAME]
+      if (typeof cookieToken !== 'string' || cookieToken.length === 0) {
+        return res.status(401).json({ error: 'Cookie session required', code: 'UNAUTHENTICATED' })
+      }
+      const sessionCtx = await verifySession(db, cookieToken)
+      if (!sessionCtx) {
+        return res.status(401).json({ error: 'Invalid or expired session', code: 'UNAUTHENTICATED' })
+      }
+
+      const issued = await createExtensionToken(db, sessionCtx.userId, EXTENSION_TOKEN_TTL_SECONDS)
+      await recordAuditEvent(db, {
+        actorUserId: sessionCtx.userId,
+        actorRole: sessionCtx.role,
+        action: 'auth.extension_token_issued',
+        resourceType: 'extension_token',
+        outcome: 'success',
+        ipAddress: req.ip,
+        requestId: req.requestId,
+      })
+
+      return res.json({
+        token: issued.rawToken,
+        expiresAt: issued.expiresAt,
+        user: sessionCtx.user,
+      })
+    } catch {
+      return res.status(500).json({ error: 'Failed to issue extension token' })
+    }
+  })
+
+  // Revoke extension Bearer token on sign-out
+  router.post('/extension-logout', async (req, res) => {
+    try {
+      const bearer = extractBearerToken(req)
+      if (bearer) {
+        await revokeExtensionToken(db, bearer)
+      }
+      return res.json({ success: true })
+    } catch {
+      return res.status(500).json({ error: 'Failed to revoke extension token' })
     }
   })
 

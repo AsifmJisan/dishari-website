@@ -30,13 +30,16 @@ import {
 } from 'lucide-react'
 import { cn, CATEGORY_META } from '@/lib/utils'
 import type { Service, ServiceCategory, CitizenDocument, FillPlanMissingItem } from '@/types'
-import { fetchServiceBySlug, fetchDocuments, fetchFillPlan, type UserProfile } from '@/lib/api'
-import { getEmbedPortalConfig, isEmbedPortalEnabled } from '@/lib/embed-portal'
+import { fetchServiceBySlug, fetchDocuments, fetchFillPlan, createFillSession, requestExtensionToken, type UserProfile } from '@/lib/api'
+import { resolveAllowlistedPortalUrl } from '@/lib/embed-portal'
+import { useDishariExtension, launchServiceInExtension, sendAuthHandoffToExtension } from '@/lib/extension-bridge'
 import { useLanguage } from '@/lib/language-context'
 import { t } from '@/lib/translations'
-import AutofillPreflightModal from '@/components/services/AutofillPreflightModal'
 import SmartBagChecker from '@/components/services/SmartBagChecker'
 import ExtensionStatusBadge from '@/components/shared/ExtensionStatusBadge'
+import { CaptchaCard } from '@/components/chat/CaptchaCard'
+import { ResultCard } from '@/components/chat/ResultCard'
+import type { HscResultData } from '@/lib/chat-session'
 
 const CATEGORY_ICONS: Record<ServiceCategory, React.ElementType> = {
   identity: IdCard,
@@ -91,8 +94,18 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
   const [checkedDocs, setCheckedDocs] = useState<Record<number, boolean>>({})
   const [user, setUser] = useState<UserProfile | null>(null)
   const [userDocs, setUserDocs] = useState<CitizenDocument[]>([])
-  const [showAutofillModal, setShowAutofillModal] = useState<boolean>(false)
+  const extensionState = useDishariExtension()
   const [oneClickLoading, setOneClickLoading] = useState<boolean>(false)
+  const [launchNotice, setLaunchNotice] = useState<string | null>(null)
+  const [showMarksheetFallback, setShowMarksheetFallback] = useState<boolean>(false)
+  const [fallbackCaptcha, setFallbackCaptcha] = useState<{ sessionId: string; captchaImage: string; fields: any } | null>(null)
+  const [fallbackResult, setFallbackResult] = useState<HscResultData | null>(null)
+  const [fbExamType, setFbExamType] = useState<'ssc' | 'hsc'>('hsc')
+  const [fbYear, setFbYear] = useState('2024')
+  const [fbBoard, setFbBoard] = useState('dhaka')
+  const [fbRoll, setFbRoll] = useState('')
+  const [fbReg, setFbReg] = useState('')
+  const [fbError, setFbError] = useState<string | null>(null)
   const [inlineMissing, setInlineMissing] = useState<FillPlanMissingItem[] | null>(null)
   const [inlineOverrides, setInlineOverrides] = useState<Record<string, string>>({})
 
@@ -109,9 +122,6 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
             setUserDocs(docs)
           }
         })
-        if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('autofill') === '1') {
-          setShowAutofillModal(true)
-        }
       }
     } catch {}
   }, [])
@@ -227,35 +237,129 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
   }
 
   const handlePrimaryApplyClick = async () => {
-    if (!service || !user) return
-    const automation = service.automation ?? 'guide'
-    const embedPolicy = service.embedPolicy ?? service.embed_policy ?? 'embed_ok'
-    const canEmbed =
-      automation === 'full' &&
-      embedPolicy === 'embed_ok' &&
-      isEmbedPortalEnabled() &&
-      Boolean(getEmbedPortalConfig(service.slug))
+    if (!service) return
+    setLaunchNotice(null)
 
-    if (!canEmbed) {
-      setShowAutofillModal(true)
+    if (!extensionState.connected) {
+      setLaunchNotice(
+        lang === 'bn'
+          ? 'দিশারী এক্সটেনশন সংযুক্ত নেই। অনুগ্রহ করে ক্রোম এক্সটেনশন চালু করুন।'
+          : 'Dishari extension not detected. Please install or enable the Chrome extension.'
+      )
+      if (service.slug === 'ssc-hsc-marksheet') {
+        setShowMarksheetFallback(true)
+      }
+      return
+    }
+
+    if (!user) {
+      router.push(`/login?returnTo=${encodeURIComponent(`/services/${service.slug}`)}`)
+      return
+    }
+
+    const portalUrl = resolveAllowlistedPortalUrl(service.slug)
+    if (!portalUrl) {
+      setLaunchNotice(
+        lang === 'bn'
+          ? 'এই সেবার জন্য অনুমোদিত পোর্টাল লিংক পাওয়া যায়নি।'
+          : 'No allowlisted official portal URL configured for this service.'
+      )
       return
     }
 
     setOneClickLoading(true)
     try {
-      const plan = await fetchFillPlan(service.slug, user.id || 1)
-      if (!plan.missing || plan.missing.length === 0) {
-        if (typeof window !== 'undefined') {
-          sessionStorage.removeItem('dishari_preflight_overrides')
-        }
-        router.push(`/services/${service.slug}/apply`)
-      } else {
-        setInlineMissing(plan.missing)
+      // Ensure extension has fresh auth token
+      const extAuth = await requestExtensionToken()
+      if (extAuth) {
+        await sendAuthHandoffToExtension({
+          token: extAuth.token,
+          expiresAt: extAuth.expiresAt,
+          user: extAuth.user,
+        })
       }
-    } catch {
-      router.push(`/services/${service.slug}/apply`)
+
+      let sessionData: { taskId?: string; fillToken?: string; plan?: any } = {}
+      if (service.slug === 'birth-registration' || service.slug === 'nid-correction') {
+        try {
+          const plan = await fetchFillPlan(service.slug, user.id || 1)
+          const created = await createFillSession({
+            userId: user.id || 1,
+            serviceSlug: service.slug,
+            serviceNameBn: service.name_bn,
+            serviceNameEn: service.name_en,
+            officialPortalUrl: portalUrl,
+            planSnapshot: plan as unknown as Record<string, unknown>,
+          })
+          sessionData = {
+            taskId: created.taskId,
+            fillToken: created.fillToken,
+            plan,
+          }
+        } catch {
+          // Fall back to guide mode if fill session creation fails
+        }
+      }
+
+      const launched = await launchServiceInExtension({
+        serviceSlug: service.slug,
+        portalUrl,
+        ...sessionData,
+      })
+
+      if (!launched.ok) {
+        setLaunchNotice(launched.error || (lang === 'bn' ? 'পোর্টাল চালু করা যায়নি।' : 'Could not launch portal.'))
+        if (service.slug === 'ssc-hsc-marksheet') {
+          setShowMarksheetFallback(true)
+        }
+        return
+      }
+
+      if (launched.showPanelHint) {
+        setLaunchNotice(
+          lang === 'bn'
+            ? 'পোর্টাল খোলা হয়েছে। টুলবারের দিশারী আইকনে ক্লিক করুন।'
+            : 'Portal opened. Click the Dishari icon in your browser toolbar.'
+        )
+      }
     } finally {
       setOneClickLoading(false)
+    }
+  }
+
+  const handleMarksheetFallbackInit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setFbError(null)
+    try {
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+      const csrfMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)dishari_csrf=([^;]+)/) : null
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (csrfMatch) headers['X-CSRF-Token'] = decodeURIComponent(csrfMatch[1])
+
+      const res = await fetch(`${apiBase}/result/hsc/init`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          examType: fbExamType,
+          examYear: fbYear,
+          board: fbBoard,
+          roll: fbRoll,
+          registration: fbReg,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setFbError(json.error || 'Failed to initialize result lookup')
+        return
+      }
+      setFallbackCaptcha({
+        sessionId: json.sessionId,
+        captchaImage: json.captchaImage,
+        fields: json.confirmedFields || { examType: fbExamType, examYear: fbYear, board: fbBoard, roll: fbRoll, registration: fbReg },
+      })
+    } catch {
+      setFbError('Network error')
     }
   }
 
@@ -808,35 +912,28 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
-            {user ? (
-              <div className="flex flex-col items-end">
-                <button
-                  type="button"
-                  disabled={oneClickLoading}
-                  onClick={handlePrimaryApplyClick}
-                  className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] disabled:opacity-70 text-white px-5 sm:px-7 h-[44px] font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2 cursor-pointer"
-                >
-                  <span>{oneClickLoading ? (lang === 'bn' ? 'প্রস্তুত হচ্ছে…' : 'Preparing…') : t('serviceDetail', 'applyBtn', lang)}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <span className="hidden md:block text-[10px] text-neutral-600 mt-1 text-right max-w-xs leading-tight">
-                  {t('serviceDetail', 'applySubline', lang)}
+            <div className="flex flex-col items-end">
+              <button
+                type="button"
+                disabled={oneClickLoading}
+                onClick={handlePrimaryApplyClick}
+                className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] disabled:opacity-70 text-white px-5 sm:px-7 h-[44px] font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <span>
+                  {oneClickLoading
+                    ? lang === 'bn'
+                      ? 'প্রস্তুত হচ্ছে…'
+                      : 'Preparing…'
+                    : lang === 'bn'
+                      ? 'আবেদন শুরু করুন'
+                      : 'Start Application'}
                 </span>
-              </div>
-            ) : (
-              <div className="flex flex-col items-end">
-                <Link
-                  href="/login"
-                  className="border border-[#006A4E] bg-[#006A4E] hover:bg-[#004D38] text-white px-5 sm:px-7 h-[44px] font-bold text-xs sm:text-sm uppercase tracking-wider rounded-none transition-colors flex items-center gap-2"
-                >
-                  <span>{t('serviceDetail', 'applyBtn', lang)}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <span className="hidden md:block text-[10px] text-neutral-600 mt-1 text-right max-w-xs leading-tight">
-                  {t('serviceDetail', 'applySubline', lang)}
-                </span>
-              </div>
-            )}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <span className="hidden md:block text-[10px] text-neutral-600 mt-1 text-right max-w-xs leading-tight">
+                {t('serviceDetail', 'applySubline', lang)}
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -886,15 +983,60 @@ export default function ServiceDetailContent({ slug }: { slug: string }) {
         </div>
       )}
 
-      {/* Unified Application & Autofill Pre-flight Modal */}
-      {showAutofillModal && user && (
-        <AutofillPreflightModal
-          service={service}
-          user={user}
-          userDocs={userDocs}
-          lang={lang}
-          onClose={() => setShowAutofillModal(false)}
-        />
+      {launchNotice && (
+        <div className="fixed bottom-24 right-4 z-50 max-w-sm bg-amber-50 border-2 border-amber-700 text-amber-950 p-3 text-xs font-semibold shadow-lg">
+          <div className="flex items-start justify-between gap-2">
+            <span>{launchNotice}</span>
+            <button type="button" onClick={() => setLaunchNotice(null)} className="text-amber-800 cursor-pointer">
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showMarksheetFallback && service.slug === 'ssc-hsc-marksheet' && (
+        <div className="fixed bottom-24 left-4 z-50 w-full max-w-md bg-white border-2 border-[#006A4E] p-4 shadow-xl space-y-3">
+          <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
+            <h3 className="text-sm font-bold text-[#006A4E]">
+              {lang === 'bn' ? 'সার্ভার থেকে ফলাফল দেখুন (ফলব্যাক)' : 'Server Result Lookup (Fallback)'}
+            </h3>
+            <button type="button" onClick={() => setShowMarksheetFallback(false)} className="text-xs text-neutral-500 cursor-pointer">
+              ✕
+            </button>
+          </div>
+          {!fallbackCaptcha && !fallbackResult && (
+            <form onSubmit={handleMarksheetFallbackInit} className="space-y-2 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <select value={fbExamType} onChange={(e) => setFbExamType(e.target.value as 'ssc' | 'hsc')} className="border border-neutral-300 p-1.5">
+                  <option value="ssc">SSC</option>
+                  <option value="hsc">HSC</option>
+                </select>
+                <input type="text" value={fbYear} onChange={(e) => setFbYear(e.target.value)} placeholder="Year" className="border border-neutral-300 p-1.5" />
+                <input type="text" value={fbBoard} onChange={(e) => setFbBoard(e.target.value)} placeholder="Board (dhaka)" className="border border-neutral-300 p-1.5" />
+                <input type="text" value={fbRoll} onChange={(e) => setFbRoll(e.target.value)} placeholder="Roll" className="border border-neutral-300 p-1.5" required />
+              </div>
+              <input type="text" value={fbReg} onChange={(e) => setFbReg(e.target.value)} placeholder="Registration" className="w-full border border-neutral-300 p-1.5" required />
+              {fbError && <p className="text-red-600">{fbError}</p>}
+              <button type="submit" className="w-full py-2 bg-[#006A4E] text-white font-bold cursor-pointer">
+                {lang === 'bn' ? 'ক্যাপচা আনুন' : 'Load CAPTCHA'}
+              </button>
+            </form>
+          )}
+          {fallbackCaptcha && !fallbackResult && (
+            <CaptchaCard
+              captchaImage={fallbackCaptcha.captchaImage}
+              sessionId={fallbackCaptcha.sessionId}
+              confirmedFields={fallbackCaptcha.fields}
+              isBn={lang === 'bn'}
+              variant="compact"
+              onResolved={(r) => setFallbackResult(r)}
+              onError={(msg) => setFbError(msg)}
+            />
+          )}
+          {fallbackResult && (
+            <ResultCard result={fallbackResult} variant="compact" isBn={lang === 'bn'} />
+          )}
+        </div>
       )}
     </div>
   )

@@ -132,6 +132,8 @@
       );
     } else if (msg.type === "SCROLL_IFRAME_INTO_VIEW") {
       window.postMessage({ type: "DISHARI_SCROLL_IFRAME" }, window.location.origin);
+    } else if (msg.type === "SHOW_PANEL_HINT") {
+      window.postMessage({ type: "DISHARI_SHOW_PANEL_HINT" }, window.location.origin);
     }
   });
   window.addEventListener("message", (event) => {
@@ -141,6 +143,60 @@
     if (!data || typeof data.type !== "string") return;
     if (data.type === "DISHARI_PING_EXTENSION") {
       announceReady();
+      return;
+    }
+    if (data.type === "DISHARI_AUTH_HANDOFF") {
+      const p = data.payload;
+      if (!p || typeof p.token !== "string" || p.token.trim().length < 16 || !p.user || typeof p.user !== "object") {
+        window.postMessage({ type: "DISHARI_AUTH_HANDOFF_ACK", ok: false, error: "Invalid auth handoff payload" }, window.location.origin);
+        return;
+      }
+      chrome.runtime.sendMessage(
+        {
+          type: "AUTH_HANDOFF",
+          token: p.token.trim(),
+          expiresAt: typeof p.expiresAt === "string" ? p.expiresAt : void 0,
+          user: {
+            id: Number(p.user.id || 0),
+            full_name: String(p.user.full_name || "Citizen"),
+            phone: typeof p.user.phone === "string" ? p.user.phone : void 0,
+            email: typeof p.user.email === "string" ? p.user.email : null,
+            citizen_id: typeof p.user.citizen_id === "string" ? p.user.citizen_id : void 0
+          },
+          apiBaseUrl: typeof p.apiBaseUrl === "string" ? p.apiBaseUrl : void 0
+        },
+        (response) => {
+          window.postMessage(
+            { type: "DISHARI_AUTH_HANDOFF_ACK", ok: Boolean(response?.ok), error: response?.error },
+            window.location.origin
+          );
+        }
+      );
+      return;
+    }
+    if (data.type === "DISHARI_LAUNCH_SERVICE") {
+      const p = data.payload;
+      if (!p || typeof p.serviceSlug !== "string" || typeof p.portalUrl !== "string") {
+        window.postMessage({ type: "DISHARI_LAUNCH_ACK", ok: false, error: "Invalid launch payload" }, window.location.origin);
+        return;
+      }
+      chrome.runtime.sendMessage(
+        { type: "LAUNCH_SERVICE_TAB", payload: p },
+        (response) => {
+          if (response?.showPanelHint) {
+            window.postMessage({ type: "DISHARI_SHOW_PANEL_HINT" }, window.location.origin);
+          }
+          window.postMessage(
+            {
+              type: "DISHARI_LAUNCH_ACK",
+              ok: Boolean(response?.ok),
+              showPanelHint: Boolean(response?.showPanelHint),
+              error: response?.error
+            },
+            window.location.origin
+          );
+        }
+      );
       return;
     }
     if (data.type === "DISHARI_STOP_RUN") {

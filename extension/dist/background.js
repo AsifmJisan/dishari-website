@@ -4807,6 +4807,66 @@ function containsSensitiveIdNumber(text) {
   return asciiMatch || banglaMatch;
 }
 
+// src/lib/security.ts
+var ALLOWED_API_ORIGINS = /* @__PURE__ */ new Set([
+  "http://localhost:5000",
+  "http://127.0.0.1:5000",
+  "https://api.dishari.gov.bd"
+]);
+var DEFAULT_API_BASE_URL = "http://localhost:5000/api";
+var ALLOWED_PORTAL_ORIGINS_BY_SERVICE = {
+  "birth-registration": /* @__PURE__ */ new Set([
+    "https://bdris.gov.bd",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+  ]),
+  "nid-correction": /* @__PURE__ */ new Set([
+    "https://services.nidw.gov.bd",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+  ]),
+  "ssc-hsc-marksheet": /* @__PURE__ */ new Set([
+    "https://www.educationboardresults.gov.bd",
+    "https://educationboardresults.gov.bd",
+    "http://www.educationboardresults.gov.bd",
+    "http://educationboardresults.gov.bd",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+  ])
+};
+function getOriginFromUrl(url) {
+  if (typeof url !== "string" || !url.trim()) return null;
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+function isAllowedPortalOrigin(serviceSlug, urlOrOrigin) {
+  const origin = getOriginFromUrl(urlOrOrigin);
+  if (!origin) return false;
+  const allowed = ALLOWED_PORTAL_ORIGINS_BY_SERVICE[serviceSlug];
+  return Boolean(allowed && allowed.has(origin));
+}
+function validateApiBaseUrl(rawUrl) {
+  if (rawUrl === void 0 || rawUrl === null || rawUrl === "") {
+    return DEFAULT_API_BASE_URL;
+  }
+  if (typeof rawUrl !== "string") return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (!ALLOWED_API_ORIGINS.has(parsed.origin)) {
+      return null;
+    }
+    if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") {
+      return null;
+    }
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
 // src/background/index.ts
 var SESSION_STATE_KEY = "dishari_run_state";
 var SESSION_TOKEN_KEY = "dishari_fill_token";
@@ -4814,6 +4874,9 @@ var SESSION_PLAN_KEY = "dishari_fill_plan";
 var SESSION_TAB_KEY = "dishari_target_tab_id";
 var SESSION_API_KEY = "dishari_api_base";
 var SESSION_PROGRESS_KEY = "dishari_runner_progress";
+var SESSION_EXT_TOKEN_KEY = "dishari_ext_token";
+var SESSION_EXT_USER_KEY = "dishari_ext_user";
+var SESSION_EXT_API_KEY = "dishari_ext_api_base";
 var MAX_TIMELINE_ENTRIES = 50;
 var MAX_FILE_BYTES = 5 * 1024 * 1024;
 var INITIAL_STATE = {
@@ -4936,6 +4999,75 @@ function notifyToolbarClickFallback() {
     title: "\u09A6\u09BF\u09B6\u09BE\u09B0\u09C0 \u0985\u099F\u09CB-\u09AB\u09BF\u09B2",
     message: "\u099F\u09C1\u09B2\u09AC\u09BE\u09B0\u09C7\u09B0 \u09A6\u09BF\u09B6\u09BE\u09B0\u09C0 \u0986\u0987\u0995\u09A8\u09C7 \u0995\u09CD\u09B2\u09BF\u0995 \u0995\u09B0\u09C1\u09A8"
   });
+}
+async function getAuthState() {
+  const res = await chrome.storage.session.get([SESSION_EXT_TOKEN_KEY, SESSION_EXT_USER_KEY, SESSION_EXT_API_KEY]);
+  const token = res[SESSION_EXT_TOKEN_KEY];
+  const user = res[SESSION_EXT_USER_KEY] ?? null;
+  const apiBaseUrl = res[SESSION_EXT_API_KEY] || "http://localhost:5000/api";
+  return {
+    authenticated: typeof token === "string" && token.length > 0 && Boolean(user),
+    user,
+    apiBaseUrl
+  };
+}
+async function clearAuthState() {
+  await chrome.storage.session.remove([SESSION_EXT_TOKEN_KEY, SESSION_EXT_USER_KEY]);
+  const auth = await getAuthState();
+  chrome.runtime.sendMessage({ type: "AUTH_STATE_UPDATED", auth }).catch(() => {
+  });
+}
+async function highlightRefOnTab(tabId, ref) {
+  const resp = await chrome.tabs.sendMessage(tabId, { type: "HIGHLIGHT_REF", ref }).catch(() => null);
+  if (resp?.ok) return true;
+  if (!/^e\d{1,4}$/.test(ref)) return false;
+  const results = await chrome.scripting.executeScript({
+    target: { tabId },
+    args: [ref],
+    func: (refId) => {
+      const el = document.querySelector(`[data-dishari-ref="${refId}"]`);
+      if (!el) return false;
+      document.querySelectorAll('[data-dishari-highlighted="1"]').forEach((prev) => {
+        const p = prev;
+        p.style.outline = p.dataset.dishariPrevOutline || "";
+        p.style.boxShadow = p.dataset.dishariPrevShadow || "";
+        p.removeAttribute("data-dishari-highlighted");
+      });
+      el.dataset.dishariPrevOutline = el.style.outline;
+      el.dataset.dishariPrevShadow = el.style.boxShadow;
+      el.setAttribute("data-dishari-highlighted", "1");
+      el.style.outline = "3px solid #C8102E";
+      el.style.boxShadow = "0 0 0 4px rgba(200,16,46,0.22)";
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      return true;
+    }
+  }).catch(() => null);
+  return Boolean(results?.[0]?.result);
+}
+async function openSidePanelWithFallback(tabId, windowId) {
+  if (!chrome.sidePanel) {
+    notifyToolbarClickFallback();
+    return true;
+  }
+  try {
+    if (tabId !== void 0 && chrome.sidePanel.setOptions) {
+      await chrome.sidePanel.setOptions({ tabId, path: "sidepanel.html", enabled: true }).catch(() => {
+      });
+    }
+    if (chrome.sidePanel.open) {
+      if (tabId !== void 0) {
+        await chrome.sidePanel.open({ tabId });
+        return false;
+      }
+      if (windowId !== void 0) {
+        await chrome.sidePanel.open({ windowId });
+        return false;
+      }
+    }
+  } catch {
+  }
+  notifyToolbarClickFallback();
+  return true;
 }
 async function getState() {
   const res = await chrome.storage.session.get(SESSION_STATE_KEY);
@@ -5539,6 +5671,289 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     sendResponse({ ok: true });
     return false;
+  }
+  if (message.type === "AUTH_HANDOFF") {
+    ;
+    (async () => {
+      const apiBase = validateApiBaseUrl(message.apiBaseUrl) || "http://localhost:5000/api";
+      await chrome.storage.session.set({
+        [SESSION_EXT_TOKEN_KEY]: message.token,
+        [SESSION_EXT_USER_KEY]: message.user,
+        [SESSION_EXT_API_KEY]: apiBase
+      });
+      const auth = await getAuthState();
+      chrome.runtime.sendMessage({ type: "AUTH_STATE_UPDATED", auth }).catch(() => {
+      });
+      sendResponse({ ok: true, auth });
+    })();
+    return true;
+  }
+  if (message.type === "GET_AUTH_STATE") {
+    getAuthState().then((auth) => sendResponse({ ok: true, auth }));
+    return true;
+  }
+  if (message.type === "SIGN_OUT") {
+    ;
+    (async () => {
+      const stored = await chrome.storage.session.get([SESSION_EXT_TOKEN_KEY, SESSION_EXT_API_KEY]);
+      const token = stored[SESSION_EXT_TOKEN_KEY];
+      const apiBase = stored[SESSION_EXT_API_KEY] || "http://localhost:5000/api";
+      if (token) {
+        await fetch(`${apiBase}/auth/extension-logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` }
+        }).catch(() => {
+        });
+      }
+      await clearAuthState();
+      sendResponse({ ok: true });
+    })();
+    return true;
+  }
+  if (message.type === "CAPTURE_PAGE_SNAPSHOT") {
+    ;
+    (async () => {
+      try {
+        const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (!activeTab?.id) {
+          sendResponse({ ok: false, error: "No active tab" });
+          return;
+        }
+        const resp = await chrome.tabs.sendMessage(activeTab.id, { type: "CAPTURE_PAGE_SNAPSHOT" }).catch(() => null);
+        if (resp?.ok && resp.snapshot) {
+          sendResponse(resp);
+          return;
+        }
+        const results = await chrome.scripting.executeScript({
+          target: { tabId: activeTab.id },
+          func: () => {
+            const MAX_BYTES = 6e3;
+            const SENSITIVE_RE = /password|passwd|otp|pin|cvv|card|payment|captcha|recaptcha|security.?code/i;
+            const redact = (txt) => {
+              if (!txt) return "";
+              return txt.replace(/(^|\D)(?:\d{10}|\d{13}|\d{17})(?=\D|$)/g, "$1[REDACTED_ID]").replace(/(^|[^\u09E6-\u09EF])(?:[\u09E6-\u09EF]{10}|[\u09E6-\u09EF]{13}|[\u09E6-\u09EF]{17})(?=[^\u09E6-\u09EF]|$)/g, "$1[REDACTED_ID]").replace(/(?:\+?8801|01)[3-9]\d{8}\b/g, "[REDACTED_PHONE]").replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[REDACTED_EMAIL]").replace(/\b(roll|reg(?:istration)?|রোল|রেজিস্ট্রেশন)\s*[:#-]?\s*[0-9\u09E6-\u09EF]{4,12}\b/gi, "$1: [REDACTED]");
+            };
+            const isVis = (el) => {
+              if (el.hidden) return false;
+              const st = window.getComputedStyle(el);
+              return st.display !== "none" && st.visibility !== "hidden";
+            };
+            const getLabel = (el) => {
+              const id = el.getAttribute("id");
+              if (id) {
+                const l = document.querySelector(`label[for="${CSS.escape(id)}"]`);
+                if (l?.textContent) return l.textContent.trim();
+              }
+              const pl = el.closest("label");
+              if (pl?.textContent) return pl.textContent.trim();
+              return (el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name") || id || "").trim();
+            };
+            let counter = 0;
+            const assignRef = (el) => {
+              counter += 1;
+              const ref = `e${counter}`;
+              el.setAttribute("data-dishari-ref", ref);
+              return ref;
+            };
+            const headings = [];
+            document.querySelectorAll("h1, h2, h3").forEach((h) => {
+              if (!isVis(h)) return;
+              const t = redact((h.textContent || "").replace(/\s+/g, " ").trim());
+              if (t && headings.length < 10) headings.push(t.slice(0, 120));
+            });
+            const stepEl = document.querySelector('.step-title, .active-step, [aria-current="step"], h2, h1');
+            const stepHeading = stepEl?.textContent ? redact(stepEl.textContent.replace(/\s+/g, " ").trim()).slice(0, 120) : void 0;
+            const fields = [];
+            document.querySelectorAll("input, select, textarea").forEach((el) => {
+              if (!isVis(el)) return;
+              const label = getLabel(el);
+              const tag = el.tagName.toLowerCase();
+              const type = (el.getAttribute("type") || (tag === "select" ? "select" : tag)).toLowerCase();
+              if (type === "password" || type === "hidden") return;
+              const meta = `${type} ${el.getAttribute("name") || ""} ${el.getAttribute("id") || ""} ${label}`;
+              if (SENSITIVE_RE.test(meta)) return;
+              const ref = assignRef(el);
+              let filled = false;
+              if (tag === "input") {
+                const inp = el;
+                filled = inp.type === "checkbox" || inp.type === "radio" ? inp.checked : Boolean(inp.value?.trim());
+              } else if (tag === "textarea") {
+                filled = Boolean(el.value?.trim());
+              } else if (tag === "select") {
+                filled = Boolean(el.value?.trim());
+              }
+              fields.push({
+                ref,
+                label: redact(label).slice(0, 100) || type,
+                type,
+                required: el.hasAttribute("required") || el.getAttribute("aria-required") === "true",
+                filled
+              });
+            });
+            const buttons = [];
+            document.querySelectorAll('button, input[type="submit"], input[type="button"], [role="button"]').forEach((el) => {
+              if (!isVis(el) || buttons.length >= 25) return;
+              const raw = el.tagName.toLowerCase() === "input" ? el.value : (el.textContent || "").replace(/\s+/g, " ").trim();
+              const text = redact(raw).slice(0, 70);
+              if (!text) return;
+              buttons.push({ ref: assignRef(el), text });
+            });
+            const links = [];
+            document.querySelectorAll("a[href]").forEach((el) => {
+              if (!isVis(el) || links.length >= 15) return;
+              const text = redact((el.textContent || "").replace(/\s+/g, " ").trim()).slice(0, 70);
+              if (!text) return;
+              links.push({ ref: assignRef(el), text });
+            });
+            const messages = [];
+            document.querySelectorAll('[role="alert"], .alert, .error, .warning, .info, .help-text, .form-text').forEach((el) => {
+              if (!isVis(el) || messages.length >= 15) return;
+              const text = redact((el.textContent || "").replace(/\s+/g, " ").trim()).slice(0, 160);
+              if (text && !messages.includes(text)) messages.push(text);
+            });
+            let safeUrl = "";
+            try {
+              const u = new URL(window.location.href);
+              safeUrl = `${u.origin}${u.pathname}`;
+            } catch {
+            }
+            const snap = {
+              url: safeUrl,
+              title: redact(document.title || "").slice(0, 140),
+              ...stepHeading ? { stepHeading } : {},
+              headings,
+              fields,
+              buttons,
+              links,
+              messages
+            };
+            while (JSON.stringify(snap).length > MAX_BYTES) {
+              if (snap.links.length > 0) snap.links.pop();
+              else if (snap.messages.length > 0) snap.messages.pop();
+              else if (snap.headings.length > 1) snap.headings.pop();
+              else if (snap.buttons.length > 5) snap.buttons.pop();
+              else if (snap.fields.length > 5) snap.fields.pop();
+              else break;
+            }
+            return snap;
+          }
+        });
+        const snapshot = results?.[0]?.result;
+        if (snapshot) {
+          sendResponse({ ok: true, snapshot });
+          return;
+        }
+        sendResponse({ ok: false, error: "Page snapshot unavailable on this tab" });
+      } catch (err) {
+        sendResponse({ ok: false, error: err instanceof Error ? err.message : "Snapshot failed" });
+      }
+    })();
+    return true;
+  }
+  if (message.type === "HIGHLIGHT_REF") {
+    ;
+    (async () => {
+      const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!activeTab?.id) {
+        sendResponse({ ok: false, error: "No active tab" });
+        return;
+      }
+      const ok = await highlightRefOnTab(activeTab.id, message.ref);
+      sendResponse(ok ? { ok: true } : { ok: false, error: "Highlight failed" });
+    })();
+    return true;
+  }
+  if (message.type === "ASSISTANT_CHAT") {
+    ;
+    (async () => {
+      const stored = await chrome.storage.session.get([SESSION_EXT_TOKEN_KEY, SESSION_EXT_API_KEY]);
+      const token = stored[SESSION_EXT_TOKEN_KEY];
+      const apiBase = stored[SESSION_EXT_API_KEY] || "http://localhost:5000/api";
+      if (!token) {
+        sendResponse({ ok: false, status: 401, error: "UNAUTHENTICATED" });
+        return;
+      }
+      try {
+        const res = await fetch(`${apiBase}/assistant/chat`, {
+          method: "POST",
+          credentials: "omit",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            message: message.message,
+            lang: message.lang,
+            history: message.history,
+            serviceSlug: message.serviceSlug,
+            snapshot: message.snapshot
+          })
+        });
+        if (res.status === 401) {
+          await clearAuthState();
+          sendResponse({ ok: false, status: 401, error: "SESSION_EXPIRED" });
+          return;
+        }
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          sendResponse({ ok: false, status: res.status, error: json.error || "Assistant error" });
+          return;
+        }
+        if (json.highlightRef) {
+          const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+          if (activeTab?.id) {
+            await highlightRefOnTab(activeTab.id, json.highlightRef);
+          }
+        }
+        sendResponse({ ok: true, ...json });
+      } catch (err) {
+        sendResponse({ ok: false, error: err instanceof Error ? err.message : "Network error" });
+      }
+    })();
+    return true;
+  }
+  if (message.type === "LAUNCH_SERVICE_TAB") {
+    ;
+    (async () => {
+      const { serviceSlug, portalUrl, taskId, fillToken, apiBaseUrl, plan } = message.payload;
+      if (!isAllowedPortalOrigin(serviceSlug, portalUrl) && !/^https:\/\/[a-z0-9.-]+\.gov\.bd(\/|$)/i.test(portalUrl)) {
+        sendResponse({ ok: false, error: "Disallowed portal URL" });
+        return;
+      }
+      const tab = await chrome.tabs.create({ url: portalUrl, active: true });
+      if (tab.id !== void 0) {
+        await chrome.storage.session.set({ [SESSION_TAB_KEY]: tab.id });
+      }
+      if (taskId && fillToken && plan && getMap(serviceSlug)) {
+        await beginFillSession(serviceSlug, taskId, fillToken, plan, apiBaseUrl, false, false, "tab", tab.id, false).catch(() => {
+        });
+      } else {
+        const prev = await getState();
+        await setState({
+          ...prev,
+          serviceSlug,
+          taskId: taskId || null,
+          status: "idle",
+          stepLabelBn: "\u09B8\u09B9\u09BE\u09AF\u09BC\u09A4\u09BE \u09AE\u09CB\u09A1 \u09AA\u09CD\u09B0\u09B8\u09CD\u09A4\u09C1\u09A4"
+        });
+      }
+      const showPanelHint = await openSidePanelWithFallback(tab.id, tab.windowId);
+      sendResponse({ ok: true, tabId: tab.id, showPanelHint });
+    })();
+    return true;
+  }
+  if (message.type === "FILL_BOARD_RESULT_FORM") {
+    ;
+    (async () => {
+      const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!activeTab?.id) {
+        sendResponse({ ok: false, error: "No active tab" });
+        return;
+      }
+      const resp = await chrome.tabs.sendMessage(activeTab.id, message).catch(() => null);
+      sendResponse(resp || { ok: false, error: "Board portal tab not ready" });
+    })();
+    return true;
   }
   if (message.type === "DUMP_ACTIVE_TAB_FIELDS") {
     ;

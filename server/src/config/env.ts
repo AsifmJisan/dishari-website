@@ -1,6 +1,6 @@
 import crypto from 'crypto'
 
-const MODEL_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$/
+const MODEL_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{1,63}$/
 const EXTENSION_ID_PATTERN = /^[a-p]{32}$/
 
 const DEV_EPHEMERAL_DOC_KEY = crypto.randomBytes(32)
@@ -134,13 +134,18 @@ export function loadAndValidateConfig(): ServerConfig {
 export function isOriginAllowed(
   origin: string | undefined,
   allowedOrigins: Set<string>,
-  allowedExtensionIds: Set<string>
+  allowedExtensionIds: Set<string>,
+  isProduction: boolean = process.env.NODE_ENV === 'production'
 ): boolean {
   if (!origin) return true
   if (allowedOrigins.has(origin)) return true
   if (origin.startsWith('chrome-extension://')) {
     const extId = origin.slice('chrome-extension://'.length).toLowerCase()
-    return allowedExtensionIds.has(extId)
+    if (!EXTENSION_ID_PATTERN.test(extId)) return false
+    if (allowedExtensionIds.size > 0 || isProduction) {
+      return allowedExtensionIds.has(extId)
+    }
+    return true
   }
   return false
 }
